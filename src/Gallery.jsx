@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { boards, banks, layout } from './layout.js'
+import { switchTypes } from './collection.js'
 import { start, getVolume, mute, preload, sample } from './sound.js'
 import { Icon, IconButton, closeOnBackdrop } from './ui.jsx'
 
@@ -18,9 +19,9 @@ const catalog = boards.map((b, i) => {
         b.size,
         b.tech,
         state,
-        b.low || i < 2 ? '矮軸' : '',
+        b.low || i < 2 ? 'low profile' : '',
         i === 2 ? '100%' : '',
-        b.knob || !i ? '旋鈕' : '',
+        b.knob || !i ? 'knob' : '',
       ].join(' '),
     ),
   }
@@ -40,7 +41,7 @@ function tabLabel(board, recent) {
 
 export function Tabs({ recent, current, onSelect, onOpen }) {
   return (
-    <nav aria-label="切換鍵盤" id="tabs">
+    <nav aria-label="Switch keyboards" id="tabs">
       {recent.map((i) => {
         const board = catalog[i]
         const title = board.brand + ' ' + board.name
@@ -57,9 +58,9 @@ export function Tabs({ recent, current, onSelect, onOpen }) {
           </button>
         )
       })}
-      <button id="library" aria-label="鍵盤庫" aria-haspopup="dialog" onClick={onOpen}>
+      <button id="library" aria-label="Keyboard library" aria-haspopup="dialog" onClick={onOpen}>
         <Icon name="grid" />
-        <span>鍵盤庫</span>
+        <span>Library</span>
         <em>{boards.length}</em>
       </button>
     </nav>
@@ -143,14 +144,18 @@ function Card({ board, chosen, onSelect, play, status }) {
           <div className="switch">
             <i className="swatch" style={{ background: color }} />
             {sound}
-            {board.banks.length > 1 ? '  +' + (board.banks.length - 1) : i === 2 ? ' · 近似音' : ''}
+            {board.banks.length > 1
+              ? '  +' + (board.banks.length - 1)
+              : i === 2
+                ? ' · similar sound'
+                : ''}
           </div>
         </div>
       </button>
       <button
         className={'hear ' + (status || '')}
-        aria-label={'試聽 ' + title}
-        title={'試聽 ' + sound}
+        aria-label={'Preview ' + title}
+        title={'Preview ' + sound}
         onClick={() => play(i)}
       >
         <Icon name="volume" />
@@ -163,11 +168,11 @@ export function Gallery({ dialog, current, onSelect }) {
   const search = useRef(null)
   const results = useRef(null)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('全部')
+  const [filter, setFilter] = useState('All')
   const { preview, play, stop } = usePreview()
   const words = query.trim().split(/\s+/).map(clean)
   const visible = catalog.filter(
-    (b) => (filter === '全部' || b.tech === filter) && matches(b.query, words),
+    (b) => (filter === 'All' || b.tech === filter) && matches(b.query, words),
   )
 
   function choose(index) {
@@ -190,9 +195,9 @@ export function Gallery({ dialog, current, onSelect }) {
       <div className="toolbar">
         <div className="top">
           <h2 id="gallery-title">
-            鍵盤庫{' '}
+            Keyboard library{' '}
             <span id="matches" aria-live="polite">
-              {visible.length} 款
+              {visible.length} {visible.length === 1 ? 'model' : 'models'}
             </span>
           </h2>
           <label className="find">
@@ -212,8 +217,8 @@ export function Gallery({ dialog, current, onSelect }) {
             <input
               id="search"
               type="search"
-              placeholder="搜尋品牌、型號、配列或軸體"
-              aria-label="搜尋鍵盤"
+              placeholder="Brand, model, layout, or switch"
+              aria-label="Search keyboards"
               autoComplete="off"
               spellCheck={false}
               ref={search}
@@ -228,12 +233,12 @@ export function Gallery({ dialog, current, onSelect }) {
           <IconButton
             id="dismiss"
             name="close"
-            label="關閉鍵盤庫"
+            label="Close keyboard library"
             onClick={() => dialog.current.close()}
           />
         </div>
-        <div id="filters" aria-label="依軸體類型篩選">
-          {['全部', '機械軸', '磁軸', '光軸', '靜電容'].map((kind) => (
+        <div id="filters" aria-label="Filter by switch type">
+          {['All', ...switchTypes].map((kind) => (
             <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>
               {kind}
             </button>
@@ -254,16 +259,16 @@ export function Gallery({ dialog, current, onSelect }) {
           ))}
         </section>
         <div id="empty" hidden={visible.length > 0}>
-          找不到符合的鍵盤
+          No matching keyboards
           <button
             id="clear"
             onClick={() => {
               setQuery('')
-              setFilter('全部')
+              setFilter('All')
               search.current.focus()
             }}
           >
-            清除搜尋與篩選
+            Clear search and filters
           </button>
         </div>
       </div>

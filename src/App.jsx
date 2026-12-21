@@ -5,11 +5,11 @@ import { Tabs, Gallery } from './Gallery.jsx'
 import { Specs, About, Choice } from './Specs.jsx'
 import { Icon, IconButton } from './ui.jsx'
 
-const lights = ['關閉', '觸發光波', '彩虹', '冰白']
+const lights = ['Off', 'Ripple', 'Rainbow', 'Cool white']
 const views = [
-  ['cube', '立體視角'],
-  ['top', '俯視'],
-  ['side', '低角度'],
+  ['cube', '3D view'],
+  ['top', 'Top view'],
+  ['side', 'Low angle'],
 ]
 const bars = [3, 5, 8, 5, 13, 23, 15, 7, 14, 26, 34, 20, 10, 16, 8, 18, 26, 13, 7, 11, 6, 4, 3]
 
@@ -20,7 +20,7 @@ function Sound({ onInfo }) {
       <IconButton
         id="mute"
         name={volume ? 'volume' : 'muted'}
-        label={volume ? '靜音' : '取消靜音'}
+        label={volume ? 'Mute' : 'Unmute'}
         onClick={() => {
           start()
           mute()
@@ -32,7 +32,7 @@ function Sound({ onInfo }) {
         min="0"
         max="100"
         value={volume * 100}
-        aria-label="音量"
+        aria-label="Volume"
         style={{ '--v': volume * 100 + '%' }}
         onChange={(e) => {
           start()
@@ -40,7 +40,7 @@ function Sound({ onInfo }) {
         }}
       />
       <span className="sep" />
-      <IconButton id="info" label="操作與音源" name="info" onClick={onInfo} />
+      <IconButton id="info" label="Controls and sound sources" name="info" onClick={onInfo} />
     </div>
   )
 }
@@ -66,11 +66,12 @@ function Tools({ studio, view, light, menu, toggle, toast }) {
     } catch {
       // Fall back to hiding the controls when fullscreen is unavailable.
     }
-    if (document.body.classList.toggle('focus')) toast('點右下角退出專注模式')
+    if (document.body.classList.toggle('focus'))
+      toast('Tap the bottom-right button to exit focus mode.')
   }
 
   return (
-    <aside className="tools" aria-label="檢視工具">
+    <aside className="tools" aria-label="View controls">
       {views.map(([name, label], i) => (
         <IconButton
           key={name}
@@ -85,7 +86,7 @@ function Tools({ studio, view, light, menu, toggle, toast }) {
       <IconButton
         id="light"
         name="light"
-        label={'背光・' + lights[light]}
+        label={'Backlight: ' + lights[light]}
         className={light >= 2 ? 'on' : ''}
         aria-expanded={menu === 'light'}
         onClick={() => toggle('light')}
@@ -93,16 +94,16 @@ function Tools({ studio, view, light, menu, toggle, toast }) {
       <IconButton
         id="reset"
         name="reset"
-        label="重設視角"
+        label="Reset view"
         onClick={() => {
           studio.reset()
-          toast('已重設視角', 750)
+          toast('View reset', 750)
         }}
       />
       <IconButton
         id="expand"
         name={expanded ? 'shrink' : 'expand'}
-        label={expanded ? '退出全螢幕' : '全螢幕'}
+        label={expanded ? 'Exit full screen' : 'Full screen'}
         onClick={expand}
       />
       {menu === 'light' && (
@@ -176,10 +177,7 @@ function useStudio(canvas, toast) {
     async function mount() {
       const [{ createStudio }] = await Promise.all([
         import('./studio.js'),
-        Promise.allSettled([
-          document.fonts.load('550 38px Inter'),
-          document.fonts.load('400 28px Zh'),
-        ]),
+        document.fonts.load('550 38px Inter').catch(() => []),
       ])
       if (!active) return
       engine = createStudio(canvas.current, {
@@ -196,7 +194,7 @@ function useStudio(canvas, toast) {
     }
     mount().catch((error) => {
       console.error(error)
-      if (active) toast('無法載入鍵盤，請重新整理', 6000)
+      if (active) toast('Could not load the keyboard. Refresh the page to try again.', 6000)
     })
     return () => {
       active = false
@@ -222,6 +220,7 @@ export default function App() {
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
   const { studio, spec, recent, light, playing, view } = useStudio(canvas, toast)
+  const demoLabel = playing ? 'Stop demo' : 'Play demo'
 
   const select = useCallback(
     (i) => {
@@ -284,7 +283,7 @@ export default function App() {
   return (
     <div onPointerDownCapture={dismiss} onClick={blurButton}>
       <main id="room">
-        <div id="stage" aria-label="可旋轉的 3D 鍵盤，點選任一鍵帽或使用實體鍵盤試敲">
+        <div id="stage" aria-label="Interactive 3D keyboard. Click a key or type on your keyboard.">
           <canvas id="scene" ref={canvas} />
         </div>
         {spec && (
@@ -318,7 +317,7 @@ export default function App() {
               />
             </header>
             <div className="touchHint" aria-hidden="true" hidden={view < 0}>
-              點按試敲　·　拖曳旋轉　·　雙指縮放
+              Tap to play · Drag to rotate · Pinch to zoom
             </div>
             <footer>
               <Specs {...spec} studio={studio} menu={menu} toggle={toggle} />
@@ -336,11 +335,11 @@ export default function App() {
                     <i key={i} data-h={h} style={{ height: h }} />
                   ))}
                 </div>
-                <button id="play" onClick={studio.demo}>
+                <button id="play" aria-label={demoLabel} onClick={studio.demo}>
                   <span id="playIcon">
                     <Icon name={playing ? 'stop' : 'play'} />
                   </span>
-                  <span id="playLabel">{playing ? '停止試敲' : '自動試敲'}</span>
+                  <span id="playLabel">{demoLabel}</span>
                 </button>
               </div>
             </footer>

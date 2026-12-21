@@ -11,7 +11,7 @@ export function sliceRecording(input,rate){
   energy[i]=Math.sqrt(x/bin)
   peak=Math.max(peak,energy[i])
  }
- if(peak<.0002)throw Error('音量太低，請換一段清楚的錄音')
+ if(peak<.0002)throw Error('Recording too quiet. Try a louder one.')
  const floor=energy.slice().sort()[Math.floor(count*.35)]
  const hits=[]
  for(let i=0;i<count-6;i++){
@@ -23,7 +23,7 @@ export function sliceRecording(input,rate){
   if(!hits.length||i-hits.at(-1).index>29)hits.push({index:i,value:energy[best]})
   i=best+12
  }
- if(!hits.length)throw Error('找不到清楚的敲擊，請換一段錄音')
+ if(!hits.length)throw Error('No clear keystrokes found. Try another recording.')
  const step=Math.round(rate/10)
  const out=new Float32Array(step*16)
  const sorted=hits.sort((a,b)=>b.value-a.value)

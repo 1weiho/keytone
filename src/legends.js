@@ -1,11 +1,11 @@
 export function legend(k,id){
- const {code,label,shift,han}=k,n=id===0,keychron=id===1,duck=id===2
+ const {code,label,shift}=k,n=id===0,keychron=id===1,duck=id===2
  const W=Math.round(k.w*192),H=k.h*192, canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
  const c=canvas.getContext('2d'), ink=k.ink||(n?'#35373b':'#fcfcff'),gold='#ffc452'
  c.translate(W/2,H/2);c.lineCap='round';c.lineJoin='round';c.strokeStyle=c.fillStyle=ink
  function text(t,x,y,size,weight=500,fill=ink,align='center'){
-  c.font=weight+' '+size+'px Inter, Zh, Arial, sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=fill
+  c.font=weight+' '+size+'px Inter, Arial, sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=fill
   c.fillText(t,x,y+size*.035,W-(duck?76:57))
  }
  function line(points,width=4){
@@ -94,9 +94,8 @@ export function legend(k,id){
  }else if(shift){
   text(shift,0,-31,n?37:36,510)
   text(label,0,30,n?39:37,510)
-  if(han)text(han,-43,33,26,400)
   if(keychron&&/^Digit[1-3]$/.test(code))line([[35,19],[51,35],[43,43],[43,16],[51,24],[35,40]],2.5)
- }else if(k.letter){text(label,0,0,n?47:42,n?550:490);if(han)text(han,-42,33,27,400)}
+ }else if(k.letter)text(label,0,0,n?47:42,n?550:490)
  else if(label==='⌘'){
   c.lineWidth=4.3;c.beginPath();c.roundRect(-13,-13,26,26,1);c.stroke()
   for(let x of [-21,21])for(let y of [-21,21])arc(x,y,9)

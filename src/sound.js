@@ -124,12 +124,12 @@ export async function sample(k, b, bank, up = false) {
 
 export async function importBank(file, id) {
   start()
-  if (file.size > 24000000) throw Error('請選擇小於 24 MB 的錄音')
+  if (file.size > 24000000) throw Error('Choose a recording up to 24 MB.')
   let buf
   try {
     buf = await ac.decodeAudioData(await file.arrayBuffer())
   } catch {
-    throw Error('無法解碼，請改用 WAV 或 MP3')
+    throw Error('Could not read the audio. Try a WAV or MP3 file.')
   }
   const { data, count } = sliceRecording(
     buf.getChannelData(0).subarray(0, buf.sampleRate * 45),

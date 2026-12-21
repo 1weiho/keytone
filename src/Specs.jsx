@@ -12,12 +12,15 @@ function Link({ href, children }) {
 
 function ProRecording() {
   return (
-    <Link href="https://www.youtube.com/watch?v=SOaqNubYe8Q&t=375s">聽 One 3 Pro 原機試打</Link>
+    <Link href="https://www.youtube.com/watch?v=SOaqNubYe8Q&t=375s">
+      Hear the original One 3 Pro
+    </Link>
   )
 }
 
 function Recording({ bank }) {
-  if (bank.startsWith('custom')) return '本機錄音，重新整理後清除。'
+  if (bank.startsWith('custom'))
+    return 'This recording stays on your device and clears when you reload.'
   return <Link href={banks[bank][4]}>{banks[bank][3]}</Link>
 }
 
@@ -25,9 +28,9 @@ function Description({ board, bank }) {
   const note = bank.startsWith('custom')
     ? ''
     : board.idx === 2
-      ? '兩種配列共用 One 3 SF 靜音紅軸實錄。'
+      ? 'Both layouts use a One 3 SF recording with MX Silent Red switches.'
       : board.idx === 1
-        ? 'K3 Max 歐規版實錄，台灣注音配列。'
+        ? 'Recorded on a K3 Max with an ISO layout.'
         : board.idx > 2
           ? board.tech + ' · ' + board.color
           : ''
@@ -92,17 +95,17 @@ export function Specs({ board, bank, studio, menu, toggle }) {
       <div className="sub">
         <button
           id="size"
-          aria-label="鍵盤配列"
+          aria-label={`Keyboard layout: ${board.size}`}
           disabled={!fit}
           aria-expanded={menu === 'size'}
           onClick={() => toggle('size')}
         >
-          {board.size} 配列{fit && <Icon name="chevron" />}
+          {board.size} layout{fit && <Icon name="chevron" />}
         </button>
         <span className="dot">·</span>
         <button
           id="sw"
-          aria-label="軸體與聲音"
+          aria-label={`Switch and sound: ${banks[bank][0]}`}
           aria-expanded={menu === 'sound'}
           onClick={() => toggle('sound')}
         >
@@ -110,7 +113,7 @@ export function Specs({ board, bank, studio, menu, toggle }) {
           <Icon name="chevron" />
         </button>
         <span id="similar" hidden={!fit || bank.startsWith('custom')}>
-          近似音
+          Similar sound
         </span>
       </div>
       {menu === 'size' && (
@@ -124,7 +127,7 @@ export function Specs({ board, bank, studio, menu, toggle }) {
                 toggle(null)
               }}
             >
-              {full ? '100%　108 鍵' : '60%　61 鍵'}
+              {full ? '100% · 108 keys' : '60% · 61 keys'}
             </Choice>
           ))}
         </div>
@@ -150,7 +153,7 @@ export function Specs({ board, bank, studio, menu, toggle }) {
               toggle(null)
             }}
           >
-            匯入敲擊錄音<small>僅限本機</small>
+            Import recording<small>Local only</small>
           </Choice>
           <Description board={board} bank={bank} />
         </div>
@@ -162,69 +165,89 @@ export function Specs({ board, bank, studio, menu, toggle }) {
 export function About({ dialog, board, bank }) {
   const note =
     board.idx === 2
-      ? '兩種配列採用同系列的 One 3 SF 近似。'
+      ? 'Both layouts use the One 3 SF as a close match.'
       : board.idx === 1
-        ? '音源來自 ISO 版。'
+        ? 'Recorded on the ISO model.'
         : board.id === 'glorious'
-          ? '錄音標籤與評測內文對軸名的描述有出入，採用機械軸試聽。'
+          ? 'The recording label and the review disagree on the switch name. This preview uses the mechanical switch sample.'
           : board.idx > 2
-            ? '錄音所用的地區配列與配色可能不同。'
+            ? 'The recorded keyboard may have a different layout or color.'
             : ''
   return (
     <dialog id="about" ref={dialog} onClick={closeOnBackdrop}>
       <div className="top">
-        <h2>試敲指南</h2>
-        <IconButton name="close" label="關閉" id="close" onClick={() => dialog.current.close()} />
+        <h2>Quick guide</h2>
+        <IconButton
+          name="close"
+          label="Close guide"
+          id="close"
+          onClick={() => dialog.current.close()}
+        />
       </div>
       <div className="instructions">
         <div>
           <span data-ico="keyboard">
             <Icon name="keyboard" />
           </span>
-          <p>直接打字或點按鍵帽。按住時鍵帽會下沉，放開時回彈。部分系統快捷鍵由瀏覽器保留。</p>
+          <p>
+            Type or tap a key. Hold it down and release it to see it spring back. Your browser may
+            reserve some shortcuts.
+          </p>
         </div>
         <div>
           <span data-ico="cube">
             <Icon name="cube" />
           </span>
-          <p>拖曳可旋轉，滾輪或雙指可縮放。按右鍵拖曳或用雙指移動，雙擊空白處可重設視角。</p>
+          <p>
+            Drag to rotate. Scroll or pinch to zoom. Drag with the right mouse button or two fingers
+            to pan. Double-click an empty area to reset the view.
+          </p>
         </div>
         <div>
           <span data-ico="volume">
             <Icon name="volume" />
           </span>
           <p>
-            用「自動試敲」比較相同打字節奏。也可以點鍵盤庫中的喇叭快速試聽。拖曳圓形旋鈕可調整音量。
+            Select <strong>Play demo</strong> to compare keyboards at the same typing speed. Tap a
+            speaker in the library for a quick preview. On models with a knob, drag it to adjust the
+            volume.
           </p>
         </div>
       </div>
 
       <section className="sources">
-        <h3>模型與聲音</h3>
+        <h3>Keyboard and sound sources</h3>
         <div id="source">
           <p>
             <Link href={board.link}>
               {board.brand} {board.name}
             </Link>{' '}
-            ・ {board.color} ・ {board.keyCount} 鍵
+            · {board.color} · {board.keyCount} keys
           </p>
           <p>
             {board.widthMM || board.width} × {board.depthMM || board.depth} mm
           </p>
           <p>
             {bank.startsWith('custom') ? (
-              '使用自訂錄音，未上傳音檔。'
+              'Your custom recording stays on this device.'
             ) : (
               <>
-                採樣自 <Recording bank={bank} />，{banks[bank][0]}。{note}
+                {banks[bank][0]} sample from <Recording bank={bank} />. {note}
               </>
             )}
-            {board.idx === 2 && <ProRecording />}
+            {board.idx === 2 && (
+              <>
+                <br />
+                <ProRecording />
+              </>
+            )}
           </p>
         </div>
       </section>
       <p className="footnote">
-        模型參考公開照片與尺寸，鍵位、配色及裝飾為近似重建。錄音經切片與音量調整，按鍵音依鍵位分配，不代表每顆鍵的個別實測。不同錄音環境的音量無法直接比較。
+        The 3D models approximate the layouts, colors, and details shown in public photos and
+        specifications. Keys share samples cut from recordings and adjusted for volume. Recording
+        conditions vary, so playback volume does not reflect how loud each keyboard is in person.
       </p>
     </dialog>
   )

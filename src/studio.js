@@ -218,10 +218,10 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       id = 'custom' + idx
     try {
       stop()
-      toast('正在從錄音擷取敲擊聲', 1800)
+      toast('Extracting keystrokes…', 1800)
       const count = await importBank(file, id)
       if (signal.aborted) return
-      banks[id] = ['自訂錄音', '本機', '#21ad99', '本機錄音', '']
+      banks[id] = ['Custom recording', 'Local', '#21ad99', 'Local recording', '']
       switches[idx] = id
       if (b.idx === idx) {
         if (!b.banks.includes(id)) b.banks.push(id)
@@ -229,7 +229,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
         specs()
         testKey()
       }
-      toast('已辨識 ' + count + ' 次敲擊')
+      toast(`Detected ${count} ${count === 1 ? 'keystroke' : 'keystrokes'}`)
     } catch (e) {
       if (!signal.aborted) toast(e.message, 2600)
     }
@@ -277,7 +277,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
   }
   function playNote(k, up) {
     sample(k, b, bank, up).catch(
-      () => !signal.aborted && toast('無法播放音效，請檢查瀏覽器音訊設定'),
+      () => !signal.aborted && toast('Could not play audio. Check your browser’s sound settings.'),
     )
   }
   function press(k, id) {
@@ -433,7 +433,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       const v = (p.x - p.u - p.y + p.v) / 160
       knobAngle = p.angle - v * 4
       setVolume(p.volume + v)
-      toast('音量 ' + Math.round(getVolume() * 100) + '%', 600)
+      toast('Volume: ' + Math.round(getVolume() * 100) + '%', 600)
       update()
     } else {
       release(id)
@@ -455,7 +455,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     canvas.style.cursor = 'grab'
     if (tap && p.mode === 'wheel') {
       mute()
-      toast(getVolume() ? '已開啟聲音' : '已靜音')
+      toast(getVolume() ? 'Sound on' : 'Muted')
     }
     if (tap && p.k?.code === 'Light') setLight((lights[b.idx] + 1) % 4)
   }
@@ -474,7 +474,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     if (key?.wheel) {
       knobAngle += 0.1 * Math.sign(e.deltaY)
       setVolume(getVolume() - 0.04 * Math.sign(e.deltaY))
-      toast('音量 ' + Math.round(getVolume() * 100) + '%', 650)
+      toast('Volume: ' + Math.round(getVolume() * 100) + '%', 650)
       update()
       return
     }
