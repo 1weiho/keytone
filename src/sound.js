@@ -1,0 +1,143 @@
+import { sliceRecording } from './sampler.js'
+const listeners = new Set()
+let ac,
+  output,
+  analyser,
+  meter,
+  volume = 0.74,
+  prev = 0.74,
+  last = 0
+const amplitudes = {
+  red: 1,
+  brown: 0.99,
+  blush: 0.39,
+  k3: 0.79,
+  ducky: 0.53,
+  cherry: 0.5,
+  hh: 0.73,
+  mx: 0.7,
+}
+const audio = {},
+  decoded = {}
+export function preload(name) {
+  if (decoded[name]) return decoded[name]
+  const raw = (audio[name] ??= fetch('audio/' + name + '.wav').then((r) => {
+    if (!r.ok) throw Error(r.status)
+    return r.arrayBuffer()
+  }))
+  if (!ac) {
+    raw.catch(() => delete audio[name])
+    return raw
+  }
+  const buffer = (decoded[name] = raw.then((bytes) => ac.decodeAudioData(bytes)))
+  buffer.catch(() => {
+    delete audio[name]
+    delete decoded[name]
+  })
+  return buffer
+}
+export function start() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })
+    output = ac.createGain()
+    output.gain.value = volume
+    analyser = ac.createAnalyser()
+    analyser.fftSize = 256
+    analyser.smoothingTimeConstant = 0.48
+    const limit = ac.createDynamicsCompressor()
+    limit.threshold.value = -8
+    limit.ratio.value = 6
+    limit.attack.value = 0.002
+    limit.release.value = 0.08
+    output.connect(limit).connect(analyser).connect(ac.destination)
+  }
+  if (ac.state !== 'running') ac.resume()
+}
+export function setVolume(v) {
+  volume = Math.min(1, Math.max(0, v))
+  if (volume > 0) prev = volume
+  for (const notify of listeners) notify()
+  if (output) output.gain.setTargetAtTime(volume, ac.currentTime, 0.008)
+}
+export const getVolume = () => volume
+export const mute = () => setVolume(volume ? 0 : prev)
+export function subscribeVolume(notify) {
+  listeners.add(notify)
+  return () => listeners.delete(notify)
+}
+
+export function attachMeter(node) {
+  meter = node
+}
+let animating = false
+const bins = new Uint8Array(128)
+function update() {
+  if (!meter) {
+    animating = false
+    return
+  }
+  analyser.getByteFrequencyData(bins)
+  const age = performance.now() - last
+  Array.from(meter.children).forEach((el, i) => {
+    const h = +el.dataset.h
+    el.style.height =
+      (age > 310 ? h : 3 + (bins[1 + i * 2] * 0.15 + h * 0.38) * (1 - age / 420)) + 'px'
+    el.style.background = age > 310 ? '' : '#192224'
+  })
+  if (age < 330) requestAnimationFrame(update)
+  else animating = false
+}
+export async function sample(k, b, bank, up = false) {
+  if (!volume) return
+  start()
+  const buffer = await preload(bank)
+  const hash = k.code.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 0) >>> 0
+  const wide = k.w >= 1.7 || k.h > 1,
+    space = k.code === 'Space'
+  const index = up
+    ? 8 + ((hash + ((Math.random() * 4) | 0)) % 4)
+    : space
+      ? 14 + Math.floor(Math.random() * 2)
+      : wide
+        ? 12 + ((Math.random() * 2) | 0)
+        : (hash + Math.floor(Math.random() * 3)) % 8
+  const node = ac.createBufferSource(),
+    gain = ac.createGain(),
+    pan = ac.createStereoPanner()
+  node.buffer = buffer
+  node.playbackRate.value =
+    (space ? 0.9 : wide ? 0.952 : 1) +
+    ((hash % 19) - 9) * 0.004 +
+    (Math.random() - 0.5) * 0.044 +
+    (up ? 0.065 : 0)
+  gain.gain.value =
+    (amplitudes[bank] ?? 0.83) * (up ? 0.32 : space ? 1.06 : 0.9) * (0.94 + Math.random() * 0.11)
+  pan.pan.value = (k.x / b.width) * 0.8
+  node.connect(gain).connect(pan).connect(output)
+  node.start(0, index * 0.1, 0.096)
+  last = performance.now()
+  if (!animating) {
+    animating = true
+    requestAnimationFrame(update)
+  }
+}
+
+export async function importBank(file, id) {
+  start()
+  if (file.size > 24000000) throw Error('請選擇小於 24 MB 的錄音')
+  let buf
+  try {
+    buf = await ac.decodeAudioData(await file.arrayBuffer())
+  } catch {
+    throw Error('無法解碼，請改用 WAV 或 MP3')
+  }
+  const { data, count } = sliceRecording(
+    buf.getChannelData(0).subarray(0, buf.sampleRate * 45),
+    buf.sampleRate,
+  )
+  const samples = ac.createBuffer(1, data.length, buf.sampleRate)
+  samples.copyToChannel(data, 0)
+  decoded[id] = Promise.resolve(samples)
+  amplitudes[id] = 0.74
+  return count
+}

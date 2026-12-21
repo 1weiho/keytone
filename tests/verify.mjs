@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { layout, boards, banks } from '../src/layout.js'
+import { sliceRecording } from '../src/sampler.js'
+import { build, dispose } from '../src/model.js'
+import * as T from 'three'
+// Geometry and hit tests need a texture surface but do not sample its pixels.
+global.document = {
+  createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }),
+}
+for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
+  const total = b.list.length,
+    obj = build(b)
+  const preview = readFileSync(new URL('../public/previews/' + b.idx + '.webp', import.meta.url))
+  assert.equal(preview.toString('ascii', 8, 12), 'WEBP')
+  for (let i = 0; i < b.list.length; i++) {
+    const k = b.list[i]
+    for (const q of b.list.slice(i + 1)) {
+      assert(
+        Math.abs(q.x - k.x) >= 9.5 * (q.w + k.w) - 0.005 ||
+          Math.abs(q.z - k.z) >= 9.5 * (q.h + k.h) - 0.005,
+        b.name + ' ' + q.code + ' overlaps ' + k.code,
+      )
+    }
+  }
+  for (const bank of b.banks) assert(banks[bank] && banks[bank][4].startsWith('https://'))
+  const codes = new Set(b.list.map((k) => k.code))
+  assert.equal(total, codes.size)
+  for (const code of ['Enter', 'Space', 'Escape', 'Backspace', 'KeyA', 'KeyZ'])
+    assert(codes.has(code))
+  obj.root.updateMatrixWorld()
+  const colliders = b.list.map((k) => k.pick)
+  const camera = new T.PerspectiveCamera(19, 1.5, 2, 4000),
+    ray = new T.Raycaster()
+  for (const pitch of [56, 90]) {
+    const p = ((pitch - b.angle) * Math.PI) / 180,
+      d = 2.5 * b.width
+    const y = obj.board.position.y + b.deck + 3.5
+    const az = ((pitch === 90 ? 0 : 10) * Math.PI) / 180
+    camera.position.set(
+      -Math.sin(az) * Math.cos(p) * d,
+      y + Math.sin(p) * d,
+      Math.cos(az) * Math.cos(p) * d,
+    )
+    camera.lookAt(0, y, 0)
+    camera.updateMatrixWorld()
+    for (const k of b.list) {
+      assert(Math.abs(k.x) + 9.5 * k.w <= b.width / 2)
+      assert(Math.abs(k.z) + 9.5 * k.h <= b.depth / 2)
+      for (const v of k.body.geometry.attributes.position.array) assert(Number.isFinite(v))
+      const point = k.node
+        .localToWorld(new T.Vector3(0, b.capHeight + (k.wheel ? (b.knob ? 3.4 : 11) : 0), 0))
+        .project(camera)
+      ray.setFromCamera(point, camera)
+      const touched = ray.intersectObjects(colliders, false)[0]?.object.userData.key
+      assert.equal(
+        touched?.code,
+        k.code,
+        b.name + ' ' + k.code + ' hit ' + touched?.code + ' at ' + pitch,
+      )
+    }
+  }
+  dispose(obj.root)
+  console.log('Layout, mesh and key hit tests passed for', b.name, b.size, total)
+}
+for (const name of Object.keys(banks)) {
+  const buf = readFileSync(new URL('../public/audio/' + name + '.wav', import.meta.url))
+  const rate = buf.readUInt32LE(24)
+  const samples = new Int16Array(buf.buffer, buf.byteOffset + 44, (buf.length - 44) / 2)
+  assert.equal(samples.length, 1.6 * rate)
+  for (let n = 0; n < 16; n++) {
+    const block = samples.subarray((n * rate) / 10, ((n + 1) * rate) / 10)
+    assert(Math.max(...block) > 1000)
+    assert(Math.max(...block) < 32767)
+    assert.equal(block[0], 0)
+    assert.equal(block.at(-1), 0)
+  }
+  const result = sliceRecording(
+    Float32Array.from(samples, (v) => v / 32768),
+    rate,
+  )
+  assert.equal(result.count, 16)
+  assert.equal(result.data.length, samples.length)
+  console.log('Sample and local import tests passed for', name)
+}
