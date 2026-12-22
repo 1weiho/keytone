@@ -15,7 +15,7 @@ Open the URL printed by Vite. Append `#library` to open the keyboard gallery or 
 
 ## Tests and Deployment
 
-- `pnpm test` checks layouts, geometry, ray casting, preview files, audio samples, and recording segmentation. Canvas drawing is mocked.
+- `pnpm test` checks brand grouping, recent tabs, layouts, geometry, ray casting, preview files, audio samples, and recording segmentation. Canvas drawing is mocked.
 - `pnpm typecheck` runs the TypeScript compiler in strict mode without emitting files.
 - `pnpm build` type-checks the project and generates the static site in `dist/`. Deploy that directory, not the project root.
 - `pnpm preview` serves the production build locally over HTTP.
@@ -28,6 +28,8 @@ Open the URL printed by Vite. Append `#library` to open the keyboard gallery or 
 - `src/studio.ts`: scene lifecycle, camera, lighting, input, and key movement.
 - `src/hologram.ts`: projected typing display, off by default and switched from the view controls.
 - `src/layout.ts` and `src/collection.ts`: keyboard definitions, layouts, colors, and sound mappings.
+- `src/catalog.ts`: gallery search and brand grouping.
+- `src/recent.ts`: recently used keyboard tabs, saved in `localStorage`.
 - `src/model.ts`, `src/trim.ts`, `src/legends.ts`, and `src/software.ts`: meshes, key legends, and Canvas rendering.
 - `src/sound.ts` and `src/sampler.ts`: playback, stereo positioning, and recording import.
 - `public/`: WAV samples, WebP previews, fonts, and third-party licenses.

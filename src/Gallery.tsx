@@ -1,34 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { boards, banks, layout } from './layout.ts'
+import { brands, catalog, groupByBrand, search, type Entry } from './catalog.ts'
 import { switchTypes } from './collection.ts'
 import { start, getVolume, mute, preload, sample } from './sound.ts'
 import { Icon, IconButton, closeOnBackdrop } from './ui.tsx'
 import type { SwitchType, Timer } from './types.ts'
-
-const matches = (x: string, query: string[]) => query.every((t) => x.includes(t))
-const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff%]+/g, '')
-const catalog = boards.map((b, i) => {
-  const state = b.banks.flatMap((id) => banks[id].slice(0, 2)).join(' ')
-  return {
-    ...b,
-    i,
-    query: clean(
-      [
-        b.brand,
-        b.name,
-        b.color,
-        b.size,
-        b.tech,
-        state,
-        b.low || i < 2 ? 'low profile' : '',
-        i === 2 ? '100%' : '',
-        b.knob || !i ? 'knob' : '',
-      ].join(' '),
-    ),
-  }
-})
-
-type Entry = (typeof catalog)[number]
 
 function tabLabel(board: Entry, recent: number[]) {
   if (!recent.some((i) => i !== board.i && boards[i].brand === board.brand)) return board.brand
@@ -158,12 +134,8 @@ function Card({ board, chosen, onSelect, play, status }: CardProps) {
           </i>
         </div>
         <div className="summary">
-          <small>
-            {brand}
-            <span>·</span>
-            {i === 2 ? '60% / 100%' : size}
-          </small>
           <strong>{name}</strong>
+          <small>{i === 2 ? '60% / 100%' : size}</small>
           <div className="switch">
             <i className="swatch" style={{ background: color }} />
             {sound}
@@ -187,6 +159,57 @@ function Card({ board, chosen, onSelect, play, status }: CardProps) {
   )
 }
 
+interface BrandsProps {
+  selected: string | null
+  current: string | undefined
+  counts: Map<string, number>
+  total: number
+  onSelect: (brand: string | null) => void
+}
+
+function Brands({ selected, current, counts, total, onSelect }: BrandsProps) {
+  return (
+    <div id="brands" role="group" aria-label="Filter by brand">
+      <button aria-pressed={!selected} onClick={() => onSelect(null)}>
+        <span>All brands</span>
+        <em>{total}</em>
+      </button>
+      {brands.map((brand) => {
+        const count = counts.get(brand) ?? 0
+        return (
+          <button
+            key={brand}
+            className={count ? '' : 'none'}
+            aria-pressed={brand === selected}
+            onClick={() => onSelect(brand === selected ? null : brand)}
+          >
+            <span>{brand}</span>
+            {brand === current && <i role="img" aria-label="Current keyboard" />}
+            <em>{count}</em>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// Finds the closest card in the nearest row above or below.
+function neighbor(cards: HTMLElement[], from: HTMLElement, down: boolean) {
+  const a = from.getBoundingClientRect()
+  let best: HTMLElement | undefined
+  let least = Infinity
+  for (const card of cards) {
+    const r = card.getBoundingClientRect()
+    if (down ? r.top < a.bottom : r.bottom > a.top) continue
+    const score = Math.abs(r.top - a.top) * 8 + Math.abs(r.left - a.left)
+    if (score < least) {
+      least = score
+      best = card
+    }
+  }
+  return best
+}
+
 interface GalleryProps {
   dialog: RefObject<HTMLDialogElement | null>
   current: number | undefined
@@ -194,24 +217,48 @@ interface GalleryProps {
 }
 
 export function Gallery({ dialog, current, onSelect }: GalleryProps) {
-  const search = useRef<HTMLInputElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<SwitchType | 'All'>('All')
+  const [brand, setBrand] = useState<string | null>(null)
   const { preview, play, stop } = usePreview()
-  const words = query.trim().split(/\s+/).map(clean)
-  const visible = catalog.filter(
-    (b) => (filter === 'All' || b.tech === filter) && matches(b.query, words),
-  )
+  // Brand counts ignore the selected brand, so they show what switching to another one would give.
+  const found = groupByBrand(search(query, filter))
+  const counts = new Map(found.map((g) => [g.brand, g.items.length]))
+  const groups = brand ? found.filter((g) => g.brand === brand) : found
+  const visible = groups.flatMap((g) => g.items)
+  const total = found.reduce((sum, g) => sum + g.items.length, 0)
 
   function choose(index: number) {
     dialog.current!.close()
     onSelect(index)
   }
 
+  function navigate(e: KeyboardEvent<HTMLElement>) {
+    if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const cards = [...results.current!.querySelectorAll<HTMLElement>('.choose')]
+    const target = e.target as HTMLElement
+    let next: HTMLElement | null | undefined
+    if (target === input.current) {
+      if (e.key === 'ArrowDown') next = cards[0]
+    } else {
+      const from = target.closest('article')?.querySelector<HTMLElement>('.choose')
+      if (!from) return
+      const at = cards.indexOf(from)
+      if (e.key === 'ArrowRight') next = cards[at + 1]
+      else if (e.key === 'ArrowLeft') next = cards[at - 1]
+      else if (e.key === 'ArrowDown') next = neighbor(cards, from, true)
+      else if (e.key === 'ArrowUp') next = neighbor(cards, from, false) ?? input.current
+    }
+    if (!next) return
+    e.preventDefault()
+    next.focus()
+  }
+
   useEffect(() => {
     results.current!.scrollTop = 0
-  }, [query, filter])
+  }, [query, filter, brand])
 
   return (
     <dialog
@@ -250,10 +297,11 @@ export function Gallery({ dialog, current, onSelect }: GalleryProps) {
               aria-label="Search keyboards"
               autoComplete="off"
               spellCheck={false}
-              ref={search}
+              ref={input}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
+                navigate(e)
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing && visible.length)
                   choose(visible[0].i)
               }}
@@ -266,7 +314,7 @@ export function Gallery({ dialog, current, onSelect }: GalleryProps) {
             onClick={() => dialog.current!.close()}
           />
         </div>
-        <div id="filters" aria-label="Filter by switch type">
+        <div id="filters" role="group" aria-label="Filter by switch type">
           {(['All', ...switchTypes] as const).map((kind) => (
             <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>
               {kind}
@@ -274,31 +322,53 @@ export function Gallery({ dialog, current, onSelect }: GalleryProps) {
           ))}
         </div>
       </div>
-      <div id="results" ref={results}>
-        <section id="cards">
-          {visible.map((b) => (
-            <Card
-              key={b.i}
-              board={b}
-              chosen={b.i === current}
-              onSelect={choose}
-              play={play}
-              status={preview.index === b.i ? preview.status : undefined}
-            />
-          ))}
-        </section>
-        <div id="empty" hidden={visible.length > 0}>
-          No matching keyboards
-          <button
-            id="clear"
-            onClick={() => {
-              setQuery('')
-              setFilter('All')
-              search.current!.focus()
-            }}
-          >
-            Clear search and filters
-          </button>
+      <div className="browse">
+        <Brands
+          selected={brand}
+          current={current === undefined ? undefined : boards[current].brand}
+          counts={counts}
+          total={total}
+          onSelect={setBrand}
+        />
+        <div id="results" ref={results} onKeyDown={navigate}>
+          <div id="cards">
+            {groups.map(({ brand, items }) => (
+              <section
+                key={brand}
+                className={'group span' + Math.min(items.length, 4)}
+                aria-label={brand}
+              >
+                <h3>
+                  <span>{brand}</span>
+                  {items.length > 1 && <em>{items.length}</em>}
+                </h3>
+                {items.map((b) => (
+                  <Card
+                    key={b.i}
+                    board={b}
+                    chosen={b.i === current}
+                    onSelect={choose}
+                    play={play}
+                    status={preview.index === b.i ? preview.status : undefined}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+          <div id="empty" hidden={visible.length > 0}>
+            No matching keyboards
+            <button
+              id="clear"
+              onClick={() => {
+                setQuery('')
+                setFilter('All')
+                setBrand(null)
+                input.current!.focus()
+              }}
+            >
+              Clear search and filters
+            </button>
+          </div>
         </div>
       </div>
     </dialog>

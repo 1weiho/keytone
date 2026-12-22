@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { layout, boards, banks } from '../src/layout.ts'
+import { brands, catalog, groupByBrand, search } from '../src/catalog.ts'
+import { initial, markUsed, parse, serialize } from '../src/recent.ts'
 import { sliceRecording } from '../src/sampler.ts'
 import { build, dispose } from '../src/model.ts'
 import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
@@ -64,6 +66,51 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   }
   dispose(obj.root)
   console.log('Layout, mesh and key hit tests passed for', b.name, b.size, total)
+}
+{
+  const groups = groupByBrand(catalog)
+  const flat = groups.flatMap((g) => g.items)
+  assert.deepEqual(
+    groups.map((g) => g.brand),
+    brands,
+  )
+  assert.equal(new Set(brands).size, brands.length)
+  assert.deepEqual(flat.map((b) => b.i).sort((a, b) => a - b), [...boards.keys()])
+  for (const [n, g] of groups.entries()) {
+    assert(g.items.every((b) => b.brand === g.brand))
+    assert(!n || groups[n - 1].items.length >= g.items.length)
+  }
+  assert.deepEqual(search('', 'All'), catalog)
+  assert.deepEqual(
+    groupByBrand(search('wooting', 'All')).map((g) => [g.brand, g.items.length]),
+    [['Wooting', 2]],
+  )
+  assert(search('', 'Optical').every((b) => b.tech === 'Optical'))
+  assert.deepEqual(groupByBrand(search('no such keyboard', 'All')), [])
+  console.log('Brand grouping and search tests passed')
+}
+{
+  assert.equal(markUsed(initial, 0), initial)
+  let recent = markUsed(initial, 2)
+  assert.deepEqual(recent, { tabs: [0, 1, 2], used: [2, 0, 1] })
+  recent = markUsed(recent, 7)
+  assert.deepEqual(recent, { tabs: [0, 7, 2], used: [7, 2, 0] })
+  recent = markUsed(recent, 9)
+  assert.deepEqual(recent, { tabs: [9, 7, 2], used: [9, 7, 2] })
+  assert.deepEqual(parse(serialize(recent)), recent)
+  const [a, b, c] = boards.map((board) => board.id)
+  for (const bad of [
+    null,
+    '',
+    'null',
+    '{}',
+    JSON.stringify({ tabs: [a, b], used: [a, b] }),
+    JSON.stringify({ tabs: [a, b, b], used: [a, b, b] }),
+    JSON.stringify({ tabs: [a, b, 'gone'], used: [a, b, 'gone'] }),
+    JSON.stringify({ tabs: [a, b, c], used: [a, b, b] }),
+  ])
+    assert.equal(parse(bad), initial)
+  console.log('Recent keyboard tests passed')
 }
 {
   const keys = new Map(layout(0).list.map((k) => [k.code, k]))

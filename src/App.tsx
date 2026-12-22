@@ -12,6 +12,7 @@ import {
 import { boards } from './layout.ts'
 import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.ts'
 import { Tabs, Gallery } from './Gallery.tsx'
+import { loadRecent, markUsed, saveRecent } from './recent.ts'
 import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
 import { Icon, IconButton, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
@@ -200,11 +201,12 @@ function Tooltip() {
 function useStudio(canvas: RefObject<HTMLCanvasElement | null>, toast: Toast) {
   const [studio, setStudio] = useState<Studio | null>(null)
   const [spec, setSpec] = useState<Selection | null>(null)
-  const [recent, setRecent] = useState([0, 1, 2])
+  const [recent, setRecent] = useState(loadRecent)
   const [light, setLight] = useState(1)
   const [hologram, setHologram] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [view, setView] = useState(0)
+  useEffect(() => saveRecent(recent), [recent])
   useEffect(() => {
     let active = true
     let engine: Studio | undefined
@@ -222,7 +224,7 @@ function useStudio(canvas: RefObject<HTMLCanvasElement | null>, toast: Toast) {
         onView: setView,
         onSpec(board, bank) {
           setSpec({ board, bank })
-          setRecent((prev) => (prev.includes(board.idx) ? prev : [board.idx, ...prev.slice(0, 2)]))
+          setRecent((prev) => markUsed(prev, board.idx))
         },
       })
       setStudio(engine)
@@ -283,12 +285,8 @@ export default function App() {
     if (!studio) return
     function fromURL() {
       const id = location.hash.slice(1)
-      select(
-        Math.max(
-          0,
-          boards.findIndex((b) => b.id === id),
-        ),
-      )
+      const index = boards.findIndex((b) => b.id === id)
+      select(index < 0 ? loadRecent().used[0] : index)
       if (id === 'library') openLibrary()
     }
     fromURL()
@@ -338,7 +336,7 @@ export default function App() {
                 Keytone
               </div>
               <Tabs
-                recent={recent}
+                recent={recent.tabs}
                 current={spec.board.idx}
                 onOpen={openLibrary}
                 onSelect={select}
