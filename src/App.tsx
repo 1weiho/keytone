@@ -62,6 +62,7 @@ function Sound({ onInfo }: { onInfo: () => void }) {
         label="View on GitHub"
         href="https://github.com/1weiho/keytone"
       />
+      <IconLink id="x" name="x" label="Follow on X" href="https://x.com/1weiho" />
     </div>
   )
 }

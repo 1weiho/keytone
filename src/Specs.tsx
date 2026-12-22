@@ -275,6 +275,9 @@ export function About({ dialog, board, bank }: AboutProps) {
         specifications. Keys share samples cut from recordings and adjusted for volume. Recording
         conditions vary, so playback volume does not reflect how loud each keyboard is in person.
       </p>
+      <p className="credit">
+        Crafted with 🤍 by <Link href="https://1wei.dev/">Yiwei</Link>.
+      </p>
     </dialog>
   )
 }

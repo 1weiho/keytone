@@ -39,6 +39,8 @@ nav,.tools,.sub{transition:color .4s,background .4s,border-color .4s,box-shadow 
 [data-scene=night] :is(dialog,#catalog){background:#15181f;box-shadow:inset 0 0 0 1px #ffffff12,0 28px 90px #000a}
 [data-scene=night] dialog::backdrop{background:#05070bb0}
 [data-scene=night] a{color:#7fdccb}
+[data-scene=night] .credit a{color:var(--ink)}
+@media(hover:hover){[data-scene=night] .credit a:hover{color:var(--muted)}}
 [data-scene=night] :is(.instructions p,.sources p){color:#b4bac5}
 [data-scene=night] .sources{border-color:#ffffff17}
 [data-scene=night] .footnote{color:#8b929e}
