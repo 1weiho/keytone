@@ -192,7 +192,9 @@ export function About({ dialog, board, bank }: AboutProps) {
       ? 'Both layouts use the One 3 SF as a close match.'
       : board.idx === 1
         ? 'Recorded on the ISO model.'
-        : board.id === 'glorious'
+        : board.id === 'raycast'
+          ? 'Cut from the switch sound preview on the Raycast product page.'
+          : board.id === 'glorious'
           ? 'The recording label and the review disagree on the switch name. This preview uses the mechanical switch sample.'
           : board.idx > 2
             ? 'The recorded keyboard may have a different layout or color.'

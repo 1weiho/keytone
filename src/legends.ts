@@ -1,3 +1,4 @@
+import {icons,raycast} from './raycast.ts'
 import type {KeyDef,Point} from './types.ts'
 const turns:Record<string,number>={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3}
 export function legend(k:KeyDef,id:number){
@@ -41,6 +42,42 @@ export function legend(k:KeyDef,id:number){
    else for(let j=0;j<(i===11?1:3);j++)arc(-5,0,13+j*8,-.76,.76)
   }
   c.restore()
+ }
+ if(k.brand==='raycast'){
+  const icon=icons[code]
+  if(icon){
+   const path=new Path2D(icon.path),s=48/icon.box
+   c.scale(s,s);c.translate(-icon.box/2,-icon.box/2);c.lineWidth=1.5
+   if(icon.stroke)c.stroke(path);else c.fill(path,icon.rule)
+  }else if(code==='Escape'){
+   c.fillStyle='#77777c'
+   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if(Math.abs(i*j)<9){c.beginPath();c.arc(i*17,j*17,1.9,0,7);c.fill()}
+  }else if(code==='CapsLock'){
+   c.beginPath();c.moveTo(0,-25)
+   for(let i=1;i<=4;i++){const a=i*Math.PI/2;c.quadraticCurveTo(5*Math.sin(a-Math.PI/4),-5*Math.cos(a-Math.PI/4),25*Math.sin(a),-25*Math.cos(a))}
+   c.fill()
+  }else if(code.startsWith('Arrow')){
+   c.rotate(turns[code]*Math.PI/2)
+   line([[-17,0],[17,0]]);line([[5,-12],[17,0],[5,12]])
+  }else if(/^F[0-9]/.test(code)){
+   c.strokeStyle=c.fillStyle=raycast.accent
+   if(code==='F3'){
+    c.lineWidth=4;c.beginPath();c.roundRect(-18,-50,36,36,8);c.stroke()
+    for(const x of [-6.5,6.5])for(const y of [-38.5,-25.5]){c.beginPath();c.roundRect(x-3.5,y-3.5,7,7,2);c.fill()}
+   }else if(code==='F8')line([[-10,-46],[13,-32],[-10,-18],[-10,-46]])
+   else symbol(+code.slice(1))
+   text(code,0,33,32,510)
+  }else if(shift){text(shift,0,-31,34,510);text(label,0,30,35,510)}
+  else if(k.letter)text(label,0,0,47,560)
+  else if(code!=='Knob'){
+   if(code.startsWith('Shift')){
+    c.strokeStyle='#ffffff17'
+    for(let x=-W/2-H;x<W/2;x+=17)line([[x,-H/2],[x+H,H/2]],2.5)
+   }
+   if('letterSpacing' in c)c.letterSpacing='1.7px'
+   text(label,0,0,label.length>4?28:30,560)
+  }
+  return canvas
  }
  if(id>2){
   const a=k.brand!

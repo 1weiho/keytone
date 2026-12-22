@@ -174,7 +174,8 @@ function floorShadow(parent:T.Object3D,b:Layout){
  shadow.rotation.x=-PI/2;shadow.renderOrder=-1
 }
 function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
- const d=(b.idx===2||b.profile==='high')&&!(k.code==='Knob'&&b.knob),n=b.idx===0,bar=k.code==='Space'
+ const d=(b.idx===2||b.profile==='high')&&!(k.code==='Knob'&&b.knob),n=b.chassis==='air75',bar=k.code==='Space'
+ if(k.code==='Knob'&&b.knobFace)return loft(18.2,18.2,[[-3.2,.2,1.6,.4],[-2.8,0,1.8,.5],[1.7,0,1.8,.92],[2,.2,1.7,1],[2.1,.5,1.5,1]])
  const H=b.capHeight+(d?[1.25,1.25,.35,0,.4,.85][k.row]:0)
  const w=k.w*19-(d?1.1:n?.95:1.05),h=k.h*19-(d?1.1:n?.95:1.05)
  const R=k.corner|| (d?1.62:n?3.95:2.9), top=d?2.37:n?.82:1.28
@@ -216,6 +217,19 @@ function halo(parent:T.Object3D,k:KeyDef,y:number,led:number){
  const m=mesh(parent,new T.PlaneGeometry(19*k.w+5,19*k.h+5),mat,k.x,y,k.z)
  m.rotation.x=-PI/2;return m
 }
+// Scalloped ring around a colored, slotted face.
+function crown(p:T.Object3D,tint:string,face:string){
+ const wheel=new T.Group(),slot=new T.Group();p.add(wheel)
+ cylinder(wheel,7,7,6.5,tint,0,3.25,0,.3)
+ for(let i=0;i<18;i++){const a=i*PI/9;cylinder(wheel,1.05,1.05,6.5,tint,sin(a)*6.55,3.25,cos(a)*6.55,.3,16)}
+ cylinder(wheel,6.5,7,.45,tint,0,6.72,0,.25)
+ cylinder(wheel,5.3,5.3,.06,'#0b0b0c',0,6.97,0)
+ cylinder(wheel,4.8,5,.3,face,0,7.1,0,.1)
+ wheel.add(slot);slot.position.y=7.22;slot.rotation.y=-PI/4
+ housing(slot,1.75,7.4,.08,.87,.03,'#a22d19',0,0,0,0)
+ housing(slot,.95,6.6,.06,.47,.02,'#c93a22',0,.2,.06,0)
+ return wheel
+}
 function dial(p:T.Object3D,tint?:string){
  const wheel=new T.Group();p.add(wheel)
  cylinder(wheel,6.5,6.3,.5,tint||'#9f3120',0,.25,0,.37)
@@ -233,7 +247,7 @@ function dial(p:T.Object3D,tint?:string){
 }
 export function build(b:Layout):BuiltBoard{
  const root=new T.Group(),board=new T.Group(),cache:Record<string,T.BufferGeometry>={}
- const {idx,width:w,depth:d,deck:Y}=b,n=idx===0,duck=idx===2,light=lighting[b.id]
+ const {idx,width:w,depth:d,deck:Y}=b,n=b.chassis==='air75',pale=idx===0,duck=idx===2,light=lighting[b.id]
  let aura:Zone|undefined,wash:Zone|undefined
  if(light.aura){
   aura={colors:new Float32Array(48),points:Array.from({length:16},(_,i)=>({x:cos(i*PI/8)*w/2,z:sin(i*PI/8)*d/2}))}
@@ -250,7 +264,7 @@ export function build(b:Layout):BuiltBoard{
  board.rotation.x=b.angle*PI/180;board.position.y=d/2*sin(board.rotation.x)+1.2
  const r=b.radius||(n?6.4:duck?2.55:3.1),offset=b.offset||0
  const base=housing(board,w-(duck?3:5),d-(duck?4:5),Y*.53,r-.6,.96,b.base||b.shell||(n?'#d9dcde':'#181a20'),.12,0,0,0)
- housing(board,w-.8,d-.8,.66,r,.2,n?'#777f87':'#13161a',.3,0,Y*.49,0)
+ housing(board,w-.8,d-.8,.66,r,.2,pale?'#777f87':'#13161a',.3,0,Y*.49,0)
  const shell=housing(board,w,d,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
  if(light.shell)for(const part of [base,shell])lit(part,light.shell,0)
  const y=Y*1.04+1.55
@@ -262,7 +276,7 @@ export function build(b:Layout):BuiltBoard{
  }
  if(n)for(const s of [-1,1]){
   const x=s*(w/2-3.6),z=-b.D/2+9.5
-  housing(board,2.03,15.8,.55,1,.16,'#858a8f',.6,x,y-.22,z)
+  housing(board,2.03,15.8,.55,1,.16,pale?'#858a8f':'#0d0d0f',pale?.6:.2,x,y-.22,z)
  }
  const cells:Cell[]=strips(b).map(s=>({...s,mat:housing(board,s.w,s.h,s.lift,s.r,.08,s.off,0,s.x,y+.31+s.rise,s.z).material}))
  if(duck){
@@ -281,7 +295,7 @@ export function build(b:Layout):BuiltBoard{
  port.rotation.x=-PI/2
  const hole=housing(board,9,3.1,.7,1.5,.22,'#1a1c20',0,xx,Y*.66,-d/2-.4);hole.rotation.x=-PI/2
  solid(board,6,.64,1.5,'#757e8b',xx,Y*.66,-d/2-.5)
- if(idx<2)for(let i=0;i<2;i++){
+ if(n||idx===1)for(let i=0;i<2;i++){
   const x=-w*.43+18*i
   solid(board,11,3,1,'#242831',x,Y*.64,-d/2)
   solid(board,5,2.6,2.3,idx===1?'#f88629':'#a3a6a9',x-1.8,Y*.64,-d/2-.6)
@@ -290,10 +304,10 @@ export function build(b:Layout):BuiltBoard{
   const node=new T.Group(),rest=y+(duck||b.profile==='high'?4.45:3.7)
   board.add(node);node.position.set(k.x,rest,k.z)
   const knob=k.code==='Knob'
-  solid(board,13,3.2,13,duck?'#343740':idx===1?'#423f40':'#a8aaae',k.x,y+1.87,k.z)
+  solid(board,13,3.2,13,duck?'#343740':idx===1?'#423f40':pale||b.form?'#a8aaae':'#2b2829',k.x,y+1.87,k.z)
   if(!knob){
-   solid(board,10,3.5,10,duck?'#c48483':idx===1?'#a63330':'#dbdad8',k.x,y+2.4,k.z)
-   if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,n?'#dddde1':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
+   solid(board,10,3.5,10,duck?'#c48483':idx===1?'#a63330':pale||b.form?'#dbdad8':'#b3493d',k.x,y+2.4,k.z)
+   if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,pale?'#dddde1':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
   }
   const glow=halo(board,k,y+.69,light.led)
   const art=legend(k,idx),mat=paint(k.color,0,art)
@@ -302,8 +316,9 @@ export function build(b:Layout):BuiltBoard{
   const body=mesh(node,cap(k,b,cache),mat)
   let wheel:T.Group|undefined
   if(knob){
-   wheel=dial(node,b.knob);wheel.position.y=b.capHeight-.09
-   if(b.knob){wheel.scale.set(1.25,.3,1.25)}
+   wheel=b.knob&&b.knobFace?crown(node,b.knob,b.knobFace):dial(node,b.knob)
+   wheel.position.y=b.knobFace?2:b.capHeight-.09
+   if(b.knob&&!b.knobFace){wheel.scale.set(1.25,.3,1.25)}
   }
   if(['KeyF','KeyJ'].includes(k.code)||(idx<2&&k.code==='ArrowUp')){
    housing(node,5.2,.87,.35,.4,.13,idx>2?k.color:n?'#e2e1e1':duck?'#3f4b5e':'#747780',0,0,b.capHeight+(duck||b.profile==='high'?-.18:.08),duck||b.profile==='high'?4.65:5.65)

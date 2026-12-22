@@ -366,7 +366,8 @@ export function ambient(e: Effect): boolean {
 const white = '#eaf2ff',
   cyan = '#00b8fc',
   razer = '#44ff2e',
-  rog = '#ff1f38'
+  rog = '#ff1f38',
+  ember = '#ff3322'
 const solid = (name: string, color: string, level = 0.85): Effect => ({
   name,
   kind: 'solid',
@@ -848,5 +849,24 @@ export const lighting: Record<string, Lighting> = {
       cycle('Color cycle'),
     ],
     note: 'Starts with one steady color. Legends are bright and need the light to stay readable.',
+  },
+  raycast: {
+    shine: 0,
+    spill: 1,
+    led: -1,
+    effects: [
+      solid('Raycast red', ember, 0.9),
+      react('Typing rhythm', 'wide', {
+        colors: [ember, '#ff7a4d'],
+        under: solid('', ember, 0.3),
+        bar: 'rhythm',
+      }),
+      react('Ripple', 'ring', { colors: [ember, '#ffb199'] }),
+      breathe('Breathing', [ember]),
+      wave('Wave', { sat: 0.86, speed: 0.16 }),
+      cycle('Color cycle', { sat: 0.86 }),
+      solid('Static white', white),
+    ],
+    note: 'Red light escapes behind the opaque black caps. Two side bars follow it or react to typing.',
   },
 }

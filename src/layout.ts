@@ -1,7 +1,8 @@
 import type {Bank,Board,KeyDef,Layout,RowItem} from './types.ts'
 import {models,sounds,populate,finish} from './collection.ts'
+import {raycast,dress} from './raycast.ts'
 export const boards:Board[] = [
- {id:'air75',tech:'Mechanical',brand:'NuPhy',name:'Air75 V3',color:'Nova White',size:'75%',width:318.9,depth:128.9,angle:4,travel:3.5,capHeight:6.4,deck:8.8,banks:['red','brown','blush'],accent:'#17d6b6',link:'https://nuphy.com/products/nuphy-air75-v3'},
+ {id:'air75',chassis:'air75',tech:'Mechanical',brand:'NuPhy',name:'Air75 V3',color:'Nova White',size:'75%',width:318.9,depth:128.9,angle:4,travel:3.5,capHeight:6.4,deck:8.8,banks:['red','brown','blush'],accent:'#17d6b6',link:'https://nuphy.com/products/nuphy-air75-v3'},
  {id:'k3max',tech:'Mechanical',brand:'Keychron',name:'K3 Max',color:'Space Gray',size:'75%',width:306,depth:116,angle:2.5,travel:3,capHeight:6.8,deck:7.6,banks:['k3'],accent:'#ff7631',link:'https://www.keychron.com.tw/collections/slim-keyboards-collections/products/keychron-k3-max-qmk-via-wireless-custom-mechanical-keyboard'},
  {id:'one3pro',tech:'Mechanical',brand:'Ducky',name:'One 3 Pro',color:'Nazca Line',size:'60%',width:310,depth:110,angle:5,travel:3.7,capHeight:11.8,deck:16.4,banks:['ducky'],accent:'#f5af45',link:'https://ducky.global/zh-hant/products/one-3-pro'}
 ]
@@ -10,9 +11,10 @@ export const banks:Record<string,Bank>={
  brown:['Brown nano','Tactile brown','#975b35','NuPhy audio demo','https://jp.nuphy.com/products/nuphy-air75-v3'],
  blush:['Blush nano','Silent','#eeb2c6','NuPhy audio demo','https://jp.nuphy.com/products/nuphy-air75-v3'],
  k3:['Gateron LP 2.0 Red','Low-profile red','#ed4837','ComputerBase · K3 Max','https://www.computerbase.de/artikel/tastaturen/keychron-k3-max-test.91083/'],
- ducky:['MX Silent Red','Silent red','#f38289','ComputerBase · One 3 SF','https://www.computerbase.de/artikel/tastaturen/ducky-one-3-sf-test.80641/seite-2']
+ ducky:['MX Silent Red','Silent red','#f38289','ComputerBase · One 3 SF','https://www.computerbase.de/artikel/tastaturen/ducky-one-3-sf-test.80641/seite-2'],
+ raycast:['Nano Blush','Silent linear','#e58d86','Raycast switch preview',raycast.link]
 }
-boards.push(...models);Object.assign(banks,sounds)
+boards.push(...models,{...boards[0],...raycast});Object.assign(banks,sounds)
 const punctuation:Record<string,string>={Backquote:'~`',Minus:'_-',Equal:'+=',BracketLeft:'{[',BracketRight:'}]',Backslash:'|\\',Semicolon:':;',Quote:'"\'',Comma:'<,',Period:'>.',Slash:'?/'}
 const keys:Record<string,string>={Escape:'ESC',Backspace:'BACKSPACE',Tab:'TAB',CapsLock:'CAPS',Enter:'ENTER',ShiftLeft:'SHIFT',ShiftRight:'SHIFT',ControlLeft:'CTRL',ControlRight:'CTRL',AltLeft:'OPT',AltRight:'OPT',MetaLeft:'CMD',MetaRight:'CMD',Fn:'FN',Space:'',PageUp:'PGUP',PageDown:'PGDN',Home:'HOME',End:'END',PrintScreen:'PRTSC',Delete:'DEL',Insert:'INS',ScrollLock:'ScrLk',Pause:'Pause',NumLock:'Num',NumpadDivide:'/',NumpadMultiply:'×',NumpadSubtract:'−',NumpadAdd:'+',NumpadEnter:'Enter',NumpadDecimal:'.',Light:'Light',Knob:'Volume',ArrowLeft:'‹',ArrowRight:'›',ArrowUp:'⌃',ArrowDown:'⌄',AudioVolumeMute:'Mute',AudioVolumeDown:'Vol−',AudioVolumeUp:'Vol+',Calculator:'Calc'}
 const duckKeys:Record<string,string>={ESC:'Esc',BACKSPACE:'← Backspace',TAB:'Tab',CAPS:'Caps Lock',ENTER:'↵ Enter',SHIFT:'⇧ Shift',CTRL:'Control',OPT:'Alt',CMD:'⊞',FN:'Fn',PGUP:'PgUp',PGDN:'PgDn',HOME:'Home',END:'End',DEL:'Delete',INS:'Insert',PRTSC:'PrtSc'}
@@ -52,7 +54,7 @@ export function layout(idx:number,full=false):Layout{
   row(19,1.5,['NumLock','NumpadDivide','NumpadMultiply','NumpadSubtract'])
   for(let a=0;a<3;a++)row(19,2.5+a,[1,2,3].map(n=>'Numpad'+(6-3*a+n)))
   row(22,2.5,[['NumpadAdd',1,2]]);row(22,4.5,[['NumpadEnter',1,2]]);row(19,5.5,[['Numpad0',2],'NumpadDecimal'])
- }else if(!mini)row(0,0,['Escape',...Array.from({length:12},(_,i)=>'F'+(i+1)),'PrintScreen','Delete',idx===0?'Knob':'Light'])
+ }else if(!mini)row(0,0,['Escape',...Array.from({length:12},(_,i)=>'F'+(i+1)),'PrintScreen','Delete',B.chassis?'Knob':'Light'])
  const y=mini?0:big?1.5:1
  row(0,y,mini?['Escape',...nums.slice(1)]:nums)
  row(0,y+1,[['Tab',1.5],...letters('QWERTYUIOP'),'BracketLeft','BracketRight',['Backslash',1.5]])
@@ -64,5 +66,6 @@ export function layout(idx:number,full=false):Layout{
   row(14,4,['ArrowUp'])
   row(0,5,[['ControlLeft',1.25],['AltLeft',1.25],['MetaLeft',1.25],['Space',6.25],'MetaRight','Fn','ControlRight','ArrowLeft','ArrowDown','ArrowRight'])
  }
+ if(B.id==='raycast')dress(list)
  return {...B,idx,list,W:W*U,D:D*U}
 }

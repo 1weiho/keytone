@@ -1,6 +1,6 @@
 # Keytone
 
-Keytone is a 3D keyboard playground for the browser. Pick from 29 keyboards, type or click to hear them, and compare 33 sound banks. Switch to the night scene to see the backlight glow. Built with Vite, React, TypeScript, Three.js, and Web Audio.
+Keytone is a 3D keyboard playground for the browser. Pick from 30 keyboards, type or click to hear them, and compare 34 sound banks. Switch to the night scene to see the backlight glow. Built with Vite, React, TypeScript, Three.js, and Web Audio.
 
 ![Keytone showing a white NuPhy Air75 V3 in 3D, with keyboard tabs above and view, backlight, and demo controls below](docs/keytone.webp)
 
@@ -24,10 +24,10 @@ Add `#library` to the URL to open the gallery, or a model ID such as `#air75` to
 - `src/App.tsx`, `src/Gallery.tsx`, `src/Specs.tsx`: interface
 - `src/studio.ts`, `src/model.ts`: 3D scene and keyboard models, with a Canvas fallback in `src/software.ts`
 - `src/lighting.ts`, `src/haze.ts`, `src/night.css`: backlight effects and the night scene
-- `src/layout.ts`, `src/collection.ts`: keyboard definitions, layouts, and sound mappings
+- `src/layout.ts`, `src/collection.ts`, `src/raycast.ts`: keyboard definitions, layouts, and sound mappings
 - `src/sound.ts`, `src/sampler.ts`: playback and recording import
 - `public/`: audio samples, previews, fonts, and licenses
 
 ## Credits and Usage
 
-Models approximate public photographs and specifications, and sounds are cut from typing recordings. The Ducky One 3 Pro uses a One 3 SF recording as an approximation. Recording credits are in the in-app guide, `src/layout.ts`, and `src/sources.ts`. Check the rights to the assets before redistribution or commercial use.
+Models approximate public photographs and specifications, and sounds are cut from typing recordings. The Ducky One 3 Pro uses a One 3 SF recording as an approximation. The Raycast Keyboard's sounds and keycap icons come from its [product page](https://www.raycast.com/keyboard). Recording credits are in the in-app guide, `src/layout.ts`, and `src/sources.ts`. Check the rights to the assets before redistribution or commercial use.

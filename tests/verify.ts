@@ -15,6 +15,7 @@ import * as T from 'three'
 globalThis.document = {
   createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }),
 } as unknown as Document
+globalThis.Path2D = class {} as unknown as typeof Path2D
 for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   const total = b.list.length,
     obj = build(b)

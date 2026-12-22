@@ -13,6 +13,7 @@ const amplitudes: Record<string, number> = {
   red: 1,
   brown: 0.99,
   blush: 0.39,
+  raycast: 0.42,
   k3: 0.79,
   ducky: 0.53,
   cherry: 0.5,

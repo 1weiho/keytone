@@ -56,16 +56,20 @@ interface BoardBase {
   depthMM?: number
   radius?: number
   offset?: number
+  // Case geometry shared by NuPhy boards, with side light bars and a knob.
+  chassis?: 'air75'
   shell?: string
   base?: string
   plate?: string
   knob?: string
+  // Colored inset on a scalloped knob.
+  knobFace?: string
   profile?: 'low' | 'high' | 'round'
   low?: boolean
   round?: boolean
 }
 
-// The first three boards have hand-written layouts and materials.
+// The first three boards and the Raycast Keyboard have hand-written layouts and materials.
 export interface OriginalBoard extends BoardBase {
   form?: undefined
 }

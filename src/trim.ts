@@ -59,8 +59,8 @@ export function strips(b:Layout):Strip[]{
   for(let i=0;i<n;i++){const u=n>1?i/(n-1):0;out.push({...cell(i,u),u})}
  }
  switch(id){
-  case 'air75':
-   for(const s of [-1,1])bar(10,i=>({x:s*(right-3.6),z:-b.D/2+9.5+(4.5-i)*1.49,w:1.26,h:1.31,r:.34,rise:0,lift:.26,off:'#c3cbce'}))
+  case 'air75':case 'raycast':
+   for(const s of [-1,1])bar(10,i=>({x:s*(right-3.6),z:-b.D/2+9.5+(4.5-i)*1.49,w:1.26,h:1.31,r:.34,rise:0,lift:.26,off:id==='raycast'?'#4b4140':'#c3cbce'}))
    break
   case 'woot':bar(14,(_,u)=>({x:right-26+(u-.5)*31,z:9,w:2.05,h:2.1,r:.5,rise:1,lift:.24,off:'#2b2f38'}));break
   case 'rv3':bar(10,(_,u)=>({x:98+(u-.5)*40,z:12.2,w:2.2,h:.95,r:.4,rise:1,lift:.2,off:'#292d2a',meter:true}));break

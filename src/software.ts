@@ -68,7 +68,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  }
  function box(x:number,y:number,z:number,w:number,h:number,r:number,col:Paint){fill(rr(x,y,z,w,h,r),col)}
  function setup(b:Layout<Key>){
-  const {width:w,depth:d,idx:i,deck}=b,n=!i,k=i===1,duck=i===2,Y=deck*1.04+1.55,R=b.radius||(n?6.4:k?3.3:2.5),offset=b.offset||0
+  const {width:w,depth:d,idx:i,deck}=b,n=b.chassis==='air75',pale=!i,k=i===1,duck=i===2,Y=deck*1.04+1.55,R=b.radius||(n?6.4:k?3.3:2.5),offset=b.offset||0
   const orig=clip.clone()
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const bottom=rr(0,0,0,w-4,d-5,R)
@@ -80,7 +80,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   const metal=b.shell?coat(loc(-w/2,5,0),loc(w/2,5,0),[[0,.72,8],[.17,.9,10],[.92,.55,4],[1,.84,10]]):gradient(loc(-w/2,5,0),loc(w/2,5,0),n?[[0,'#888b8b'],[.04,'#b7bbba'],[.21,'#a5a6a8'],[.7,'#898b8d'],[.96,'#838588'],[1,'#b8babc']]:[[0,'#262a2f'],[.04,'#373a3d'],[.34,'#24272a'],[.85,'#17191f'],[1,'#33363b']])
   for(let y=0;y<Y;y+=.38){
    const delta=y/Y, inset=delta<.49?2.65-1.75*delta:delta<.56?.65:0
-   fill(rr(0,y,0,w-inset*2,d-inset*2,R),delta<.48?(b.shell?shade(b.base||b.shell,delta<.2?.48:.64):n?(delta<.2?'#727475':'#949698'):'#151619'):delta<.56?(n?'#646868':'#0f1012'):metal,.65)
+   fill(rr(0,y,0,w-inset*2,d-inset*2,R),delta<.48?(b.shell?shade(b.base||b.shell,delta<.2?.48:.64):n?(delta<.2?'#727475':'#949698'):'#151619'):delta<.56?(pale?'#646868':'#0f1012'):metal,.65)
   }
   const edge=b.shell?coat(loc(-w/2,Y,-d/2),loc(w/2,Y,d/2),[[0,1.15,38],[.5,.94,10],[1,1.04,20]]):gradient(loc(-w/2,Y,-d/2),loc(w/2,Y,d/2),n?[[0,'#ffffff'],[.42,'#e8eaeb'],[.8,'#fafafa'],[1,'#d2d2d3']]:[[0,'#767c84'],[.5,'#3d3f46'],[1,'#72757d']])
   fill(rr(0,Y-.22,0,w-.16,d-.16,R),edge,.45)
@@ -109,9 +109,9 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   }
   if(n)for(const s of [-1,1]){
    const x=s*(w/2-3.6),z=-b.D/2+9.5
-   box(x,Y+.3,z,2.09,15.9,1.035,'#9da2a6')
+   box(x,Y+.3,z,2.09,15.9,1.035,pale?'#9da2a6':'#0d0d0f')
   }
-  if(i<2){
+  if(n||k){
    for(let j=0;j<2;j++){
     let x=-w*.43+18*j
     if(loc(x,deck*.67,-d/2)[1]<loc(x,Y,-d/2)[1])box(x,deck*.67,-d/2-1,6,2.4,.55,k?'#eb923b':'#999fa2')
@@ -119,7 +119,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   }
  }
  function drawKey(k:Key,b:Layout<Key>,angle:number){
-  const {x,z,code}=k,Y=k.node.position.y,duck=(b.idx===2||b.profile==='high')&&!k.wheel,n=!b.idx
+  const {x,z,code}=k,Y=k.node.position.y,duck=(b.idx===2||b.profile==='high')&&!k.wheel,n=b.chassis==='air75'
   const a=duck?[.125,.125,.047,-.035,-.105,-.118][k.row]:0
   const h=b.capHeight+(duck?[1.25,1.25,.35,0,.4,.85][k.row]:0)
   const w=k.w*19-(duck?1.26:n?.78:1.12),d=k.h*19-(duck?1.26:n?.78:1.12),R=k.corner||(duck?1.55:n?3.8:2.92),I=duck?2.57:n?.98:1.36
@@ -162,7 +162,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   c.drawImage(k.art,-w/2,-d/2,w,d)
   if(['KeyF','KeyJ'].includes(code)||(b.idx<2&&code==='ArrowUp')){
    c.fillStyle='#00000050';c.beginPath();c.roundRect(-2.6,5.28,5.2,.69,.34);c.fill()
-   c.fillStyle=n?'#fffffff0':'#ffffff52';c.beginPath();c.roundRect(-2.64,4.94,5.29,.44,.22);c.fill()
+   c.fillStyle=b.idx?'#ffffff52':'#fffffff0';c.beginPath();c.roundRect(-2.64,4.94,5.29,.44,.22);c.fill()
   }
   c.restore()
   if(k.wheel&&b.knob){
@@ -177,8 +177,15 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    }
    box(x,y+3.1,z,16.45,16.45,8.22,color(1.1,28))
    fill(rr(x,y+3.27,z,15.9,15.9,7.95),gradient(loc(x-6,y,z-4),loc(x+5,y,z+6),[[0,color(.98,23)],[1,color(.92,4)]]))
-   c.beginPath();c.moveTo(...loc(x+sin(angle)*4,y+3.4,z+cos(angle)*4));c.lineTo(...loc(x+sin(angle)*7,y+3.4,z+cos(angle)*7))
-   c.strokeStyle='#ffffffb0';c.lineWidth=.65*scale;c.stroke()
+   if(b.knobFace){
+    const t=angle-PI/4
+    box(x,y+3.35,z,9.8,9.8,4.9,b.knobFace)
+    c.beginPath();c.moveTo(...loc(x+sin(t)*3,y+3.4,z+cos(t)*3));c.lineTo(...loc(x-sin(t)*3,y+3.4,z-cos(t)*3))
+    c.strokeStyle='#a22d19';c.lineWidth=1.5*scale;c.lineCap='round';c.stroke()
+   }else{
+    c.beginPath();c.moveTo(...loc(x+sin(angle)*4,y+3.4,z+cos(angle)*4));c.lineTo(...loc(x+sin(angle)*7,y+3.4,z+cos(angle)*7))
+    c.strokeStyle='#ffffffb0';c.lineWidth=.65*scale;c.stroke()
+   }
   }else if(k.wheel){
    const bottom=rr(x,y+.1,z,13.2,13.2,6.6)
    shadow(bottom,'#69311d80',1.65,.8,1)
@@ -243,7 +250,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   if(k.wheel||max(glow.value,shine.value,sheer.value)<.02)return
   const {x,z}=k,Y=k.node.position.y,tall=b.idx===2||b.profile==='high',color=colorOf(k)
   const a=tall?[.125,.125,.047,-.035,-.105,-.118][k.row]:0,y=Y+b.capHeight+(tall?[1.25,1.25,.35,0,.4,.85][k.row]:0)
-  const w=k.w*19-1.1,d=k.h*19-1.1,I=tall?2.57:b.idx?1.36:.98,R=k.corner||2.9
+  const w=k.w*19-1.1,d=k.h*19-1.1,I=tall?2.57:b.chassis?.98:1.36,R=k.corner||2.9
   const top=rr(x,y,z,w-2*I,d-2*I,R-.5,a),wall=new Path2D()
   wall.rect(0,0,W,H);wall.addPath(top)
   c.save();c.clip(wall,'evenodd');c.globalAlpha=min(.8,glow.value*.26+sheer.value*.6);fill(rr(x,Y+.4,z,w,d,R),color);c.restore()
