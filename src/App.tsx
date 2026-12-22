@@ -325,12 +325,13 @@ export default function App() {
   function dismiss(e: ReactPointerEvent) {
     if (!(e.target as Element).closest('.popover,#sw,#size,#light')) setMenu(null)
   }
+  // Runs before the button's own handler, so a dialog it opens has no button to refocus on close.
   function blurButton(e: ReactMouseEvent) {
     if (e.detail) (e.target as Element).closest('button')?.blur()
   }
 
   return (
-    <div onPointerDownCapture={dismiss} onClick={blurButton}>
+    <div onPointerDownCapture={dismiss} onClickCapture={blurButton}>
       <main id="room">
         <div id="stage" aria-label="Interactive 3D keyboard. Click a key or type on your keyboard.">
           <canvas id="scene" ref={canvas} />

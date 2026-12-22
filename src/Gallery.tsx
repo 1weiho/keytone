@@ -232,6 +232,8 @@ export function Gallery({ dialog, current, onSelect }: GalleryProps) {
 
   function choose(index: number) {
     dialog.current!.close()
+    // Closing refocuses the Library button, and typing Space would then reopen the dialog.
+    ;(document.activeElement as HTMLElement | null)?.blur()
     onSelect(index)
   }
 
