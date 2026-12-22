@@ -17,7 +17,7 @@ import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
 import { loadNight, saveNight } from './scene.ts'
 import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
-import { Icon, IconButton, type IconName } from './ui.tsx'
+import { Icon, IconButton, isMac, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
 import type { Timer, Toast } from './types.ts'
 
@@ -339,6 +339,21 @@ export default function App() {
     window.addEventListener('hashchange', fromURL)
     return () => window.removeEventListener('hashchange', fromURL)
   }, [studio, select, openLibrary])
+
+  useEffect(() => {
+    if (!studio) return
+    function shortcut(e: KeyboardEvent) {
+      // Ctrl+K deletes to the end of the line in macOS text fields, so only Command counts there.
+      const held = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+      if (e.code !== 'KeyK' || !held || e.altKey || e.shiftKey) return
+      e.preventDefault()
+      if (e.repeat) return
+      about.current?.close()
+      openLibrary()
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [studio, openLibrary])
 
   useEffect(() => {
     if (!menu) return

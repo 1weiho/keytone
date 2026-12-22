@@ -1,5 +1,7 @@
 import type { ComponentProps, MouseEvent } from 'react'
 
+export const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
+
 const paths = {
   volume: (
     <>

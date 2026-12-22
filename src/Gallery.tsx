@@ -3,7 +3,7 @@ import { boards, banks, layout } from './layout.ts'
 import { brands, catalog, groupByBrand, search, type Entry } from './catalog.ts'
 import { switchTypes } from './collection.ts'
 import { start, getVolume, mute, preload, sample } from './sound.ts'
-import { Icon, IconButton, closeOnBackdrop } from './ui.tsx'
+import { Icon, IconButton, closeOnBackdrop, isMac } from './ui.tsx'
 import type { SwitchType, Timer } from './types.ts'
 
 function tabLabel(board: Entry, recent: number[]) {
@@ -44,7 +44,14 @@ export function Tabs({ recent, current, onSelect, onOpen }: TabsProps) {
           </button>
         )
       })}
-      <button id="library" aria-label="Keyboard library" aria-haspopup="dialog" onClick={onOpen}>
+      <button
+        id="library"
+        aria-label="Keyboard library"
+        aria-haspopup="dialog"
+        aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+        title={'Keyboard library (' + (isMac ? '⌘K' : 'Ctrl+K') + ')'}
+        onClick={onOpen}
+      >
         <Icon name="grid" />
         <span>Library</span>
         <em>{boards.length}</em>
