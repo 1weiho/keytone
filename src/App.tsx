@@ -17,7 +17,7 @@ import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
 import { loadNight, saveNight } from './scene.ts'
 import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
-import { Icon, IconButton, isMac, type IconName } from './ui.tsx'
+import { Icon, IconButton, IconLink, isMac, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
 import type { Timer, Toast } from './types.ts'
 
@@ -56,6 +56,12 @@ function Sound({ onInfo }: { onInfo: () => void }) {
       />
       <span className="sep" />
       <IconButton id="info" label="Controls and sound sources" name="info" onClick={onInfo} />
+      <IconLink
+        id="github"
+        name="github"
+        label="View on GitHub"
+        href="https://github.com/1weiho/keytone"
+      />
     </div>
   )
 }
@@ -371,8 +377,9 @@ export default function App() {
     if (!(e.target as Element).closest('.popover,#sw,#size,#light')) setMenu(null)
   }
   // Runs before the button's own handler, so a dialog it opens has no button to refocus on close.
+  // Links lose focus too, so typing Enter after a click plays the key instead of reopening the page.
   function blurButton(e: ReactMouseEvent) {
-    if (e.detail) (e.target as Element).closest('button')?.blur()
+    if (e.detail) (e.target as Element).closest<HTMLElement>('button,a')?.blur()
   }
 
   return (
