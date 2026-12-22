@@ -8,6 +8,9 @@ import {capForm,stemHeight} from './caps.ts'
 import type {Art,BuiltBoard,Cell,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,Look,PaintMaterial,PaintUniforms,Zone} from './types.ts'
 // Height, inset, corner radius, ambient light and dish depth of one loft section.
 type Ring=[h:number,i:number,r:number,a:number,depth?:number]
+type Corner=[x:number,z:number]
+// Radius of a corner that follows the case, relative to the other three.
+const BEND=3.4
 const {PI,sin,cos,round}=Math
 function col(hex:string){return new T.Color(hex).convertLinearToSRGB()}
 function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.Object3D,geo:G,mat:M,x=0,y=0,z=0){
@@ -15,29 +18,24 @@ function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.Object3D
 }
 // Rounded loft. Rings define the wall taper and both rolled edges. The upper
 // surface is sampled as a grid of concentric, dished rounded rectangles.
-function loft(w:number,d:number,rings:Ring[],dish=0,tilt=0,cyl=false,steps=5){
+function loft(w:number,d:number,rings:Ring[],dish=0,tilt=0,cyl=false,steps=5,bend=-1){
  const verts:number[]=[],uv:number[]=[],indices:number[]=[],ao:number[]=[]
  let count=0
  rings.forEach(([h,i,r,a,depth=0],row)=>{
   const X=w/2-i,Z=d/2-i
   const n=steps>=5?7:1
-  r=Math.min(X,Z,r)
+  const radii=[0,1,2,3].map(c=>Math.min(X,Z,c===bend?r*BEND:r))
   const append=(x:number,z:number)=>{
    const nx=x/Math.min(9.4,w*.5),nz=z/Math.min(9.4,d*.5)
    const sag=dish*((w>d*1.15)?nz*nz:cyl?Math.pow(x/(w*.405),2):.52*Math.min(1,nx*nx)+.62*Math.min(1,nz*nz))
    verts.push(x,h+sag*depth+z*tilt,z)
    uv.push(x/w+.5,.5-z/d);ao.push(a)
   }
+  const turn=(c:number,q:number):Corner=>[[1,1,-1,-1][c]*(X-radii[c])+radii[c]*cos(q),[-1,1,1,-1][c]*(Z-radii[c])+radii[c]*sin(q)]
   for(let c=0;c<4;c++){
-   const sx=[1,1,-1,-1][c],sz=[-1,1,1,-1][c]
-   for(let j=0;j<=steps;j++){
-    const q=(c-1+j/steps)*PI/2
-    append(sx*(X-r)+r*cos(q),sz*(Z-r)+r*sin(q))
-   }
-   for(let j=1;j<n;j++){
-    const frac=1-2*j/n
-    append(c%2?sx*(X-r)*frac:sx*X,c%2?sz*Z:sz*(Z-r)*frac)
-   }
+   for(let j=0;j<=steps;j++)append(...turn(c,(c-1+j/steps)*PI/2))
+   const a=turn(c,c*PI/2),b=turn((c+1)%4,c*PI/2)
+   for(let j=1;j<n;j++)append(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n)
   }
   count=4*(steps+n)
   if(row>0)for(let j=0;j<count;j++){
@@ -106,7 +104,13 @@ const paintFragment=`
   pigment=mix(pigment,l.rgb,l.a);ink=l.a;
   pale=l.a*smoothstep(.3,.6,dot(l.rgb,vec3(.333)));
   // A blurred mip level of the legend gives its glow on the cap.
-  bleed=texture2D(label,st,3.2).a;
+  vec4 blur=texture2D(label,st,3.2);
+  bleed=blur.a;
+  #ifdef PRINTED
+  // Transparent pixels are black, so dividing by the blurred alpha recovers the ink.
+  ink*=smoothstep(.65,.9,dot(l.rgb,vec3(.333)));
+  bleed*=smoothstep(.65,.9,dot(blur.rgb,vec3(.333))/max(blur.a,.01));
+  #endif
  }
  #ifdef FRONT
  if(N.z>.5&&N.y<.62){
@@ -214,29 +218,35 @@ function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
  [H-.16,top+.02,R-.25,.98,1],[H-.04,top+.19,R-.37,1,1],[H,top+.39,R-.54,1,1]]
  const inner=top+.39
  for(let i=1;i<=8;i++)rs.push([H,inner+(Math.min(w,h)/2-.05-inner)*i/8,Math.max(.02,(R-.54)*(1-i/8)),1,1])
- const hash=[w,h,H,tilt,dish,R,top].join('/')
- if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,cyl,steps)
+ const hash=[w,h,H,tilt,dish,R,top,k.bend].join('/')
+ if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,cyl,steps,k.bend)
  return cache[hash]
 }
-type Corner=[x:number,z:number]
 // Traces a loop with rounded corners. Shapes lie in the XY plane, so Z is mirrored.
-function trace<P extends T.Path>(path:P,loop:Corner[],r:number){
+function trace<P extends T.Path>(path:P,loop:Corner[],r:number,bend=-1){
  loop.forEach((p,i)=>{
   const a=loop.at(i-1)!,b=loop[(i+1)%loop.length]
-  const toward=(q:Corner):Corner=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.min(r,d/2)/d;return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]}
+  const toward=(q:Corner):Corner=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.min(i===bend?r*BEND:r,d/2)/d;return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]}
   const [x,z]=toward(a),[u,v]=toward(b)
   if(i)path.lineTo(x,-z);else path.moveTo(x,-z)
   path.quadraticCurveTo(p[0],-p[1],u,-v)
  })
  path.closePath();return path
 }
-// A frame around every group of keys, cut to the outline of the caps.
+// A frame around every group of keys, cut to the outline of the caps unless the look says otherwise.
 function bezel(parent:T.Object3D,b:Layout,y:number,h:number,r:number,color:string,metal:number,brushed:boolean){
- const m=.75,{outer,islands}=outline(b.list.filter(k=>k.code!=='Knob').map(k=>[k.x-k.w*9.5-m,k.z-k.h*9.5-m,k.x+k.w*9.5+m,k.z+k.h*9.5+m]))
+ const m=.75,openings=b.look?.openings,left=-b.W/2,back=(b.offset||0)-b.D/2
+ const {outer,islands}=openings==='keys'?{outer:[],islands:[]}:outline(openings
+  ?openings.map(([x,z,u,v])=>[left+x*19,back+z*19,left+u*19,back+v*19])
+  :b.list.filter(k=>k.code!=='Knob').map(k=>[k.x-k.w*9.5-m,k.z-k.h*9.5-m,k.x+k.w*9.5+m,k.z+k.h*9.5+m]))
  const x=b.width/2-.35,z=b.depth/2-.35
  const frame=trace(new T.Shape(),[[-x,-z],[x,-z],[x,z],[-x,z]],r*1.35)
- frame.holes=outer.map(loop=>trace(new T.Path(),loop,1.1))
- const geo=new T.ExtrudeGeometry([frame,...islands.map(loop=>trace(new T.Shape(),loop,.8))],{depth:h-.35,bevelThickness:.35,bevelSize:.35,bevelOffset:-.35,bevelSegments:2,curveSegments:5})
+ frame.holes=openings==='keys'?b.list.filter(k=>k.code!=='ArrowDown'||k.h>.5).map(k=>{
+  // Half-height arrow keys share a cutout.
+  const X=k.w*9.5-1.05,half=k.h<.5,Z=half?k.h*19:k.h*9.5-1.05,z=k.z+(half?k.h*9.5:0)
+  return trace(new T.Path(),[[k.x+X,z-Z],[k.x+X,z+Z],[k.x-X,z+Z],[k.x-X,z-Z]],2.7,k.bend)
+ }):outer.map(loop=>trace(new T.Path(),loop,openings?3.4:1.1))
+ const geo=new T.ExtrudeGeometry([frame,...islands.map(loop=>trace(new T.Shape(),loop,.8))],{depth:h-.35,bevelThickness:.35,bevelSize:.35,bevelOffset:-.35,bevelSegments:2,curveSegments:openings?14:5})
  geo.rotateX(-PI/2)
  geo.setAttribute('ambient',new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count).fill(1),1))
  const part=mesh(parent,geo,paint(color,metal),0,y,0)
@@ -350,16 +360,24 @@ export function build(b:Layout):BuiltBoard{
  }
  floorShadow(root,b);root.add(board)
  board.rotation.x=b.angle*PI/180;board.position.y=d/2*sin(board.rotation.x)+1.2
- const r=b.radius||(n?6.4:duck?2.55:3.1),offset=b.offset||0
+ const r=b.radius||(n?6.4:duck?2.55:3.1),offset=b.offset||0,look=b.look
  const base=housing(board,w-(duck?3:5),d-(duck?4:5),Y*.53,r-.6,.96,b.base||b.shell||(n?'#d9dcde':'#181a20'),.12,0,0,0)
- housing(board,w-.8,d-.8,.66,r,.2,pale?'#777f87':'#13161a',.3,0,Y*.49,0)
- const shell=housing(board,w,d,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
- if(light.shell)for(const part of [base,shell])lit(part,light.shell,0)
- const y=Y*1.04+1.55,look=b.look,rim=look?.rim||0,lift=look?.lift||0
+ if(!look?.openings)housing(board,w-.8,d-.8,.66,r,.2,pale?'#777f87':'#13161a',.3,0,Y*.49,0)
+ // A frame with its own openings is one piece with the sides of the case and covers the rest.
+ const whole=look?.openings?2:0
+ const shell=housing(board,w-whole,d-whole,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
+ if(light.shell)for(const part of b.base?[shell]:[base,shell])lit(part,light.shell,0)
+ const y=Y*1.04+1.55,rim=look?.rim||0,lift=look?.lift||0
  if(look?.brushed&&!rim)shell.material.defines={...shell.material.defines,BRUSH:''}
  if(rim){
   housing(board,w-3,d-3,.4,r-.7,.15,b.plate!,.1,0,y-.18,0)
-  const frame=bezel(board,b,y-.6,rim+.6,r,b.shell!,.26,Boolean(look?.brushed))
+  const from=whole?Y*.51:y-.6
+  const frame=bezel(board,b,from,y+rim-from,r,b.shell!,.26,Boolean(look?.brushed))
+  if(look?.wedge){
+   // Pull the lower edge down to the desk, which the deck leans away from.
+   const p=frame.geometry.attributes.position,a=board.rotation.x
+   for(let i=0;i<p.count;i++)if(p.getY(i)<.5)p.setY(i,p.getY(i)-from-(.7+(d/2-p.getZ(i))*sin(a))/cos(a))
+  }
   if(light.shell)lit(frame,light.shell,0)
  }
  if(!look){
@@ -392,15 +410,15 @@ export function build(b:Layout):BuiltBoard{
   }
   if(b.size==='100%')for(let j=0;j<4;j++)cylinder(board,.88,.88,.4,j===0?'#69bdff':'#14171a',99+j*5,y+.53,11)
  }
- for(const side of [-1,1])for(const front of [-1,1]){
+ if(!look?.wedge)for(const side of [-1,1])for(const front of [-1,1]){
   housing(board,25,8,2.3,2.4,.56,'#363939',.1,side*(w/2-26),-1.3,front*(d/2-9))
  }
  // Rear USB-C socket, connector and sliders
- const xx=duck?-w*.32:n?0:-w*.28
- const port=housing(board,10.5,4.2,.83,1.85,.22,'#8d9296',.75,xx,Y*.66,-d/2+.23)
+ const xx=look?.port!==undefined?look.port*w:duck?-w*.32:n?0:-w*.28,yy=look?.wedge?-1.4:Y*.66,zz=(whole?1.3:0)-d/2
+ const port=housing(board,10.5,4.2,.83,1.85,.22,'#8d9296',.75,xx,yy,zz+.23)
  port.rotation.x=-PI/2
- const hole=housing(board,9,3.1,.7,1.5,.22,'#1a1c20',0,xx,Y*.66,-d/2-.4);hole.rotation.x=-PI/2
- solid(board,6,.64,1.5,'#757e8b',xx,Y*.66,-d/2-.5)
+ const hole=housing(board,9,3.1,.7,1.5,.22,'#1a1c20',0,xx,yy,zz-.4);hole.rotation.x=-PI/2
+ solid(board,6,.64,1.5,'#757e8b',xx,yy,zz-.5)
  if(n||idx===1)for(let i=0;i<2;i++){
   const x=-w*.43+18*i
   solid(board,11,3,1,'#242831',x,Y*.64,-d/2)
@@ -413,6 +431,8 @@ export function build(b:Layout):BuiltBoard{
   const deep=Math.min(13,k.h*19-3)
   if(turns&&look){
    // Knobs stand on the deck itself.
+  }else if(look?.stand!==undefined){
+   // The cutout leaves nothing to see below the cap.
   }else if(flat){
    solid(board,13,rest-y,deep,b.plate||b.shell!,k.x,y+(rest-y)/2,k.z)
   }else if(look?.lift||look?.clear){
@@ -420,7 +440,7 @@ export function build(b:Layout):BuiltBoard{
    housing(board,10.4,10.4,1.7,1,.5,look.housing!,.1,k.x,y+3.5+lift,k.z)
    solid(board,4.2,3.4,4.2,look.stem!,k.x,y+4.6+lift,k.z)
   }else solid(board,13,3.2,deep,look?.housing||(duck?'#343740':idx===1?'#423f40':pale||b.form?'#a8aaae':'#2b2829'),k.x,y+1.87,k.z)
-  if(!turns&&!flat){
+  if(!turns&&!flat&&look?.stand===undefined){
    if(!look?.lift&&!look?.clear)solid(board,10,3.5,deep-3,look?.stem||(duck?'#c48483':idx===1?'#a63330':pale||b.form?'#dbdad8':'#b3493d'),k.x,y+2.4,k.z)
    if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,pale?'#dddde1':look?.clear?'#ece6da':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
   }
@@ -433,6 +453,7 @@ export function build(b:Layout):BuiltBoard{
    Object.assign(mat.uniforms,{front:{value:front},wall:{value:new T.Vector2(k.w*19-1,H)}})
    mat.defines=k.legend?.place==='front'?{FRONT:'',BACKLIT:''}:{FRONT:''}
   }
+  if(look?.printed)mat.defines={...mat.defines,PRINTED:''}
   const glassy=(look?.clear||k.clear)&&!turns
   if(glassy){mat.defines={...mat.defines,CLEAR:k.clear?'.76':'.2'};mat.transparent=true}
   const outer=Math.abs(k.x)+k.w*9.5>b.W/2-1||Math.abs(k.z-offset)+k.h*9.5>b.D/2-1

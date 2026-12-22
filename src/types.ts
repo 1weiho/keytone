@@ -17,7 +17,13 @@ export type Point = [x: number, y: number]
 export type Timer = ReturnType<typeof setTimeout>
 export type Toast = (text: string, ms?: number) => void
 
-export type SwitchType = 'Mechanical' | 'Magnetic' | 'Optical' | 'Capacitive' | 'Inductive'
+export type SwitchType =
+  | 'Mechanical'
+  | 'Magnetic'
+  | 'Optical'
+  | 'Capacitive'
+  | 'Inductive'
+  | 'Scissor'
 export type Form =
   | 'mini'
   | 'hh'
@@ -36,8 +42,9 @@ export type Form =
 export type Bank = [name: string, feel: string, color: string, source: string, link: string]
 
 // Keycap shapes other than the sculpted and low-profile defaults: half-height tiles on exposed
-// switches, flat tiles, thin scissor-style keys, cut corners, and soft rounded squares.
-export type CapShape = 'chip' | 'flat' | 'thin' | 'bevel' | 'soft'
+// switches, flat tiles, thin scissor-style keys, cut corners, soft rounded squares, and islands
+// that each sit in a cutout of their own.
+export type CapShape = 'chip' | 'flat' | 'thin' | 'bevel' | 'soft' | 'island'
 
 export interface LegendStyle {
   // Where legends sit on the cap. Front legends face the typist.
@@ -68,6 +75,17 @@ export interface Look {
   brushed?: boolean
   // Height of a frame that surrounds every group of keys. Without one the keys float on the deck.
   rim?: number
+  // Openings in that frame, in key units, instead of one around every group of keys: a list of
+  // overlapping rectangles, or a separate cutout for each key.
+  openings?: [left: number, back: number, right: number, front: number][] | 'keys'
+  // Distance from the deck to the caps, for keys that hide their switches.
+  stand?: number
+  // The case fills the space down to the desk.
+  wedge?: boolean
+  // Position of the USB port along the back, as a share of the width from the center.
+  port?: number
+  // Dark legends are printed on opaque plastic, so only the light ones let light through.
+  printed?: boolean
   // Knob diameter, and its height above the surface it stands on.
   dial?: [diameter: number, height: number]
   // Artwork on top of the knob, and marks that run down its side.
@@ -152,6 +170,8 @@ export interface KeyDef {
   ink?: string
   brand?: string
   corner?: number
+  // The one corner that follows the case: back right, front right, front left or back left.
+  bend?: 0 | 1 | 2 | 3
   legend?: LegendStyle
   // Printed on the front wall of the cap.
   front?: string | Art

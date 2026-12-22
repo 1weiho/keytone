@@ -100,7 +100,12 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   if(!b.look){
    fill(slot,b.plate||(n?'#acafaf':'#232426'),.55)
    fill(rr(0,Y+.23,offset,b.W+.25,b.D+.22,n?3.1:2),b.plate||(n?'#393b3d':'#0e1015'))
-  }else if(b.look.rim)for(const k of b.list)fill(rr(k.x,Y+.15,k.z,k.w*19+1.5,k.h*19+1.5,1),b.plate!,.4)
+  }else if(Array.isArray(b.look.openings)){
+   for(const [l,t,r,f] of b.look.openings)box((l+r)*9.5-b.W/2,Y+.15,(t+f)*9.5-b.D/2+offset,(r-l)*19,(f-t)*19,3.4,b.plate!)
+  }else if(b.look.rim){
+   const m=b.look.openings?-2.1:1.5
+   for(const k of b.list)fill(rr(k.x,Y+.15,k.z,k.w*19+m,k.h*19+m,m<0?2.7:1),b.plate!,.4)
+  }
   for(const p of b.pieces??=trim(b)){
    const y=Y+.34+p.lift+(p.rise||0)-(b.look?.rim||0),x=p.x,z=p.z
    if(p.kind==='dial'){drawKnob(x,y-p.lift,z,p.w,p.lift,p.color,{face:p.draw},0);continue}
@@ -160,7 +165,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   const bright=(n?.984:.99)-(x/b.width+.15)*.03-(z/b.depth)*.049
   const color=(f:number,l=0)=>shade(k.color,round(f*bright*m*1000)/1000,l)
   const pos=loc(x,b.deck+2,z),delta=Math.hypot(pt[0]-pos[0],pt[1]-pos[1])
-  if(delta>scale*h*.34){
+  if(delta>scale*h*.34&&b.look?.stand===undefined){
    const y0=b.deck*1.04+2
    for(let j=0;j<=4;j++){
     const parts=k.w>2?[-1,0,1]:[0]
@@ -299,15 +304,17 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   wall.rect(0,0,W,canvasHeight());wall.addPath(top)
   c.save();c.clip(wall,'evenodd');c.globalAlpha=min(.8,glow.value*.26+sheer.value*.6);fill(rr(x,Y+.4,z,w,d,R),color);c.restore()
   if(sheer.value>.02){c.globalAlpha=sheer.value*.4;fill(top,color);c.globalAlpha=1}
-  if(b.look?.clear)label(k.art,'#ffffff',.9,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+  if(b.look?.printed)label(k.art,'',shine.value,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+  else if(b.look?.clear)label(k.art,'#ffffff',.9,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
   else if(shine.value>.02)label(k.art,color,shine.value,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
   const front=k.mat.uniforms.front?.value?.image as HTMLCanvasElement|undefined
   if(front&&shine.value>.02&&k.legend?.place==='front')label(front,color,shine.value,...wallAt(k,b),w,H)
  }
- // Artwork recolored as light.
+ // Artwork recolored as light, or in its own colors where some of it is printed.
  function label(art:HTMLCanvasElement,color:string,alpha:number,at:Point,dx:Point,dz:Point,w:number,d:number){
   const u=stencil.width=Math.ceil(art.width/2),v=stencil.height=Math.ceil(art.height/2)
-  ink.drawImage(art,0,0,u,v);ink.globalCompositeOperation='source-in';ink.fillStyle=color;ink.fillRect(0,0,u,v)
+  ink.drawImage(art,0,0,u,v)
+  if(color){ink.globalCompositeOperation='source-in';ink.fillStyle=color;ink.fillRect(0,0,u,v)}
   c.save();c.globalAlpha=min(1,alpha)
   c.transform((dx[0]-at[0])*2,(dx[1]-at[1])*2,(dz[0]-at[0])*2,(dz[1]-at[1])*2,...at)
   c.drawImage(stencil,-w/2,-d/2,w,d);c.restore()
