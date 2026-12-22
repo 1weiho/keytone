@@ -16,6 +16,7 @@ import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from 
 import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
 import { loadNight, saveNight } from './scene.ts'
+import { track } from './analytics.ts'
 import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
 import { Icon, IconButton, IconLink, isMac, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
@@ -311,6 +312,11 @@ export default function App() {
   // Runs before the effect that selects the first keyboard, so it appears in the right scene.
   const [night, setNight] = useNight(studio)
   const demoLabel = playing ? 'Stop demo' : 'Play demo'
+  const keyboard = spec?.board.id
+  const brand = spec?.board.brand
+  useEffect(() => {
+    if (keyboard && brand) track('keyboard_viewed', { keyboard, brand })
+  }, [keyboard, brand])
 
   const select = useCallback(
     (i: number) => {
@@ -442,7 +448,14 @@ export default function App() {
                     <i key={i} data-h={h} />
                   ))}
                 </div>
-                <button id="play" aria-label={demoLabel} onClick={studio.demo}>
+                <button
+                  id="play"
+                  aria-label={demoLabel}
+                  onClick={() => {
+                    if (!playing) track('demo_played', { keyboard: spec.board.id })
+                    studio.demo()
+                  }}
+                >
                   <span id="playIcon">
                     <Icon name={playing ? 'stop' : 'play'} />
                   </span>

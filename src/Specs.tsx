@@ -1,5 +1,6 @@
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { banks } from './layout.ts'
+import { track } from './analytics.ts'
 import { Icon, IconButton, closeOnBackdrop } from './ui.tsx'
 import type { Studio } from './studio.ts'
 import type { Spec } from './types.ts'
@@ -160,6 +161,7 @@ export function Specs({ board, bank, studio, menu, toggle }: SpecsProps) {
               selected={bank === id}
               onClick={() => {
                 studio.setBank(id)
+                track('sound_selected', { keyboard: board.id, sound: id })
                 toggle(null)
               }}
             >

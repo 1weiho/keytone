@@ -19,6 +19,10 @@ pnpm preview    # serve the production build
 
 Add `#library` to the URL to open the gallery, or a model ID such as `#air75` to open a keyboard. Imported recordings stay in the browser and are cleared on reload.
 
+### Analytics
+
+Analytics use PostHog and are off by default. To turn them on, copy `.env.example` to `.env.local` and add your project token. Vite reads these variables at build time, so set them on your host too and redeploy after a change. Key presses, search text, and imported recordings are not sent, and session replay is off.
+
 ## Project Structure
 
 - `src/App.tsx`, `src/Gallery.tsx`, `src/Specs.tsx`: interface
@@ -28,6 +32,7 @@ Add `#library` to the URL to open the gallery, or a model ID such as `#air75` to
 - `src/caps.ts`, `src/outline.ts`, `src/trim.ts`: keycap shapes, case outlines, and deck parts
 - `src/art.ts`, `src/print.ts`, `src/legends.ts`, `src/magic.ts`, `src/alto.ts`: logos, icons, and keycap legends
 - `src/sound.ts`, `src/sampler.ts`: playback and recording import
+- `src/analytics.ts`: PostHog setup and event names
 - `public/`: audio samples, previews, fonts, and licenses
 
 ## Credits and Usage
