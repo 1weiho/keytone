@@ -4,7 +4,8 @@ import type { Effect } from './lighting.ts'
 export const white = '#eaf2ff',
   cyan = '#00b8fc',
   razer = '#44ff2e',
-  rog = '#ff1f38'
+  rog = '#ff1f38',
+  ember = '#ff3322'
 
 export const solid = (name: string, color: string, level = 0.85): Effect => ({
   name,

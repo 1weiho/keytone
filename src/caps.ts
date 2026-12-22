@@ -7,7 +7,7 @@ const heights = [1.25, 1.25, 0.35, 0, 0.4, 0.85],
 // Outer size, height, corner radius, inset of the top, and dish of one keycap. Shared by both
 // renderers.
 export function capForm(k: KeyDef, b: Layout) {
-  const nuphy = b.idx === 0,
+  const nuphy = b.chassis === 'air75',
     bar = k.code === 'Space',
     shape = b.look?.cap,
     small = k.height !== undefined,

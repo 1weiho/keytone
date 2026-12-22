@@ -2,7 +2,7 @@
 // and the effects its firmware or software offers. No Three.js here, so both
 // renderers and the tests can share it.
 
-import { breathe, cyan, cycle, lightsync, razer, react, rog, solid, wave, white } from './effects.ts'
+import { breathe, cyan, cycle, ember, lightsync, razer, react, rog, solid, wave, white } from './effects.ts'
 import { glows } from './glows.ts'
 
 // Direction in which a wave travels across the board.
@@ -809,5 +809,24 @@ export const lighting: Record<string, Lighting> = {
       cycle('Color cycle'),
     ],
     note: 'Starts with one steady color. Legends are bright and need the light to stay readable.',
+  },
+  raycast: {
+    shine: 0,
+    spill: 1,
+    led: -1,
+    effects: [
+      solid('Raycast red', ember, 0.9),
+      react('Typing rhythm', 'wide', {
+        colors: [ember, '#ff7a4d'],
+        under: solid('', ember, 0.3),
+        bar: 'rhythm',
+      }),
+      react('Ripple', 'ring', { colors: [ember, '#ffb199'] }),
+      breathe('Breathing', [ember]),
+      wave('Wave', { sat: 0.86, speed: 0.16 }),
+      cycle('Color cycle', { sat: 0.86 }),
+      solid('Static white', white),
+    ],
+    note: 'Red light escapes behind the opaque black caps. Two side bars follow it or react to typing.',
   },
 }
