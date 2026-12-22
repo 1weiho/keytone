@@ -45,7 +45,7 @@ function Sound({ onInfo }) {
   )
 }
 
-function Tools({ studio, view, light, menu, toggle, toast }) {
+function Tools({ studio, view, light, hologram, menu, toggle, toast }) {
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     const sync = () => setExpanded(Boolean(document.fullscreenElement))
@@ -90,6 +90,16 @@ function Tools({ studio, view, light, menu, toggle, toast }) {
         className={light >= 2 ? 'on' : ''}
         aria-expanded={menu === 'light'}
         onClick={() => toggle('light')}
+      />
+      <IconButton
+        id="hologram"
+        name="hologram"
+        label="Hologram"
+        aria-pressed={hologram}
+        onClick={() => {
+          studio.setHologram(!hologram)
+          toast(hologram ? 'Hologram off' : 'Hologram on', 750)
+        }}
       />
       <IconButton
         id="reset"
@@ -169,6 +179,7 @@ function useStudio(canvas, toast) {
   const [spec, setSpec] = useState(null)
   const [recent, setRecent] = useState([0, 1, 2])
   const [light, setLight] = useState(1)
+  const [hologram, setHologram] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [view, setView] = useState(0)
   useEffect(() => {
@@ -184,6 +195,7 @@ function useStudio(canvas, toast) {
         toast,
         onPlaying: setPlaying,
         onLight: setLight,
+        onHologram: setHologram,
         onView: setView,
         onSpec(board, bank) {
           setSpec({ board, bank })
@@ -202,7 +214,7 @@ function useStudio(canvas, toast) {
       document.body.classList.remove('focus')
     }
   }, [canvas, toast])
-  return { studio, spec, recent, light, playing, view }
+  return { studio, spec, recent, light, hologram, playing, view }
 }
 
 export default function App() {
@@ -219,7 +231,7 @@ export default function App() {
     timer.current = setTimeout(() => setMessage(''), ms)
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
-  const { studio, spec, recent, light, playing, view } = useStudio(canvas, toast)
+  const { studio, spec, recent, light, hologram, playing, view } = useStudio(canvas, toast)
   const demoLabel = playing ? 'Stop demo' : 'Play demo'
 
   const select = useCallback(
@@ -325,6 +337,7 @@ export default function App() {
                 studio={studio}
                 view={view}
                 light={light}
+                hologram={hologram}
                 menu={menu}
                 toggle={toggle}
                 toast={toast}

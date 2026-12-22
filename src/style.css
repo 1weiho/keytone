@@ -46,6 +46,7 @@ h1{font-size:clamp(29px,2.75vw,52px);font-weight:590;letter-spacing:-.059em;line
 .tools [aria-pressed=true]{background:#232526;color:white;box-shadow:0 2px 4px #12151825}
 .tools .sep{margin:0 7px}
 #light.on{background:linear-gradient(140deg,#c7fff2,#cce0ff 52%,#f4daff)}
+#hologram[aria-pressed=true]{background:linear-gradient(140deg,#c4fbff,#c9f3ec);color:#07626c;box-shadow:none}
 #play{height:54px;gap:10px;background:#202224;color:#fff;border-radius:28px;padding:0 25px 0 22px;font-weight:560;font-size:15px;box-shadow:0 4px 9px #191a1c19,inset 0 1px 1px #ffffff1f;letter-spacing:.015em}
 #playIcon svg{height:18px;width:18px}
 .listen{gap:24px}
@@ -88,8 +89,8 @@ a{color:#1d514a;text-underline-offset:3px}
  .logo{font-size:23px;gap:6px}
  .sound{gap:7px}#volume{width:70px}
  footer{bottom:calc(env(safe-area-inset-bottom) + 24px);grid-template-columns:1fr auto;row-gap:27px}
- .tools{grid-area:2/1/3/3;justify-self:center;gap:6px;padding:6px}
- .tools .icon{width:42px;height:42px}.tools svg{width:21px}
+ .tools{grid-area:2/1/3/3;justify-self:center;gap:3px;padding:6px}
+ .tools .icon{width:clamp(31px,9.4vw,42px);height:42px}.tools .sep{margin:0 3px}.tools svg{width:21px}
  .spec{grid-area:1/1;max-width:100%}
  .listen{grid-area:1/2}
  h1{font-size:clamp(22px,6.1vw,30px)}
@@ -97,7 +98,7 @@ a{color:#1d514a;text-underline-offset:3px}
  #play{height:46px;padding:0 15px;gap:6px;font-size:14px}
  #lights{left:auto;right:0}#toast{bottom:calc(env(safe-area-inset-bottom) + 200px)}
 }
-@media(max-width:389px) and (orientation:portrait){:root{--pad:15px}nav canvas{display:none}.tools{gap:3px}.tools .icon{width:37px}#play{padding:0;width:47px}#playLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}.sound{gap:2px}}
+@media(max-width:389px) and (orientation:portrait){:root{--pad:15px}nav canvas{display:none}#play{padding:0;width:47px}#playLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}.sound{gap:2px}}
 @media(max-height:540px) and (orientation:landscape){
  :root{--pad:max(17px,env(safe-area-inset-left))}
  header{top:9px}.logo{font-size:18px;gap:5px}.logo svg{width:24px;height:26px}
@@ -161,10 +162,10 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
 #choices button{white-space:normal;text-align:left}
 #choices .swatch,#choices svg{flex:none}
 #choices small{max-width:44%;line-height:1.35}
-#model{max-width:calc(46vw - 164px);text-wrap:balance}
+#model{max-width:calc(46vw - 187px);text-wrap:balance}
 #model.long{font-size:clamp(21px,2vw,36px)}
 #model.medium{font-size:clamp(23px,2.28vw,42px)}
-.sub{flex-wrap:wrap;max-width:calc(46vw - 158px)}
+.sub{flex-wrap:wrap;max-width:calc(46vw - 181px)}
 #sw{max-width:100%;white-space:normal;text-align:left}
 #sw i{flex:none}
 @media(hover:hover){
@@ -177,13 +178,13 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
  nav button:not(#library) span{display:none}
  nav img{width:58px}
- #model,.sub{max-width:calc(46vw - 135px)}
+ #model,.sub{max-width:calc(46vw - 155px)}
 }
 @media(max-width:800px){
  #cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  nav img{width:48px}
  #model,#model.medium,#model.long{font-size:22px}
- #model,.sub{max-width:calc(46vw - 122px)}
+ #model,.sub{max-width:calc(46vw - 140px)}
 }
 @media(max-width:720px) and (orientation:portrait){
  #model{font-size:clamp(20px,6.2vw,30px)}
@@ -224,11 +225,11 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  .find{max-width:none;height:32px}
  #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
  #results{padding:11px 16px}
- #model,.sub{max-width:calc(46vw - 117px)}
+ #model,.sub{max-width:calc(46vw - 135px)}
 }
 @media(max-width:680px) and (orientation:landscape){
  #model,#model.long,#model.medium{font-size:15px}
- #model,.sub{max-width:calc(46vw - 104px)}
+ #model,.sub{max-width:calc(46vw - 120px)}
  .toolbar{display:block}
  #filters{margin-top:6px}
  #library{padding:0 6px}#filters button{padding:6px 7px;font-size:11.5px}

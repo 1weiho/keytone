@@ -2,9 +2,10 @@ import * as T from 'three'
 import { layout, banks, boards } from './layout.js'
 import { build, dispose } from './model.js'
 import { software } from './software.js'
+import { createHologram } from './hologram.js'
 import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.js'
 
-export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast }) {
+export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHologram, toast }) {
   const controller = new AbortController()
   const { signal } = controller
   function listen(target, event, listener) {
@@ -24,6 +25,8 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     : null
   const fallback = renderer ? null : software(canvas, camera)
   const easeOff = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const hologram = createHologram({ instant: easeOff })
+  scene.add(hologram.mesh)
   let obj,
     b,
     byCode,
@@ -45,7 +48,8 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     tick = 0,
     dirty = true,
     flashAt = -1000,
-    knobAngle = 0
+    knobAngle = 0,
+    caps = false
   const touches = new Map(),
     held = new Map()
   const clamp = (v, a, z) => Math.min(z, Math.max(a, v)),
@@ -73,7 +77,9 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       h * (mob ? 1.8 : small ? 1.38 : 1.47),
       1780,
     )
-    const scale = (width / b.width) * zoom
+    // Make room for the hologram between the keyboard and the header.
+    const room = mob ? 0 : hologram.power
+    const scale = (width / b.width) * zoom * (1 - 0.1 * room)
     const d = h / (2 * Math.tan((camera.fov * rad) / 2) * scale)
     const lookY = obj.board.position.y + b.deck + 3.5
     const realPitch = pitch - b.angle * rad
@@ -87,18 +93,25 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       w,
       h,
       -px + (mob ? 3 : small ? 5 : 10),
-      -py + (mob ? 16 : small ? 14 : h * 0.036),
+      -py + (mob ? 16 : small ? 14 : h * 0.036) - h * 0.035 * room,
       w,
       h,
     )
     camera.updateMatrixWorld()
+    hologram.place({
+      board: b,
+      y: obj.board.position.y,
+      yaw,
+      elevation: realPitch,
+      share: mob ? 0.92 : 0.54,
+    })
   }
   function render() {
     if (!b) return
     aim()
     scene.updateMatrixWorld()
     if (renderer) renderer.render(scene, camera)
-    else fallback.draw(obj, lights[b.idx], knobAngle)
+    else fallback.draw(obj, lights[b.idx], knobAngle, (c) => hologram.drawFlat(c, w, h, camera))
     dirty = false
   }
   function frame(t) {
@@ -164,6 +177,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
         if (k.wheel) k.wheel.rotation.y = knobAngle
       }
     }
+    if (hologram.step(t)) animate = dirty = true
     if (dirty) render()
     if (animate) raf = requestAnimationFrame(frame)
   }
@@ -280,10 +294,16 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       () => !signal.aborted && toast('Could not play audio. Check your browser’s sound settings.'),
     )
   }
+  function project(k) {
+    const shift = [...held.values()].some((v) => v.code.startsWith('Shift'))
+    hologram.type(k, { shift, caps })
+    update()
+  }
   function press(k, id) {
     if (!k || held.has(id)) return
     held.set(id, k)
     if (k.aim) return
+    if (id !== 'test') project(k)
     k.aim = 1
     k.hit = flashAt = performance.now()
     k.motion = 0.19
@@ -330,6 +350,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     if (!getVolume()) mute()
     playing = true
     onPlaying(true)
+    hologram.clear()
     let clock = 0
     const phrase = 'hello world\nkeytone   asdf jkl;\nmechanical keyboards\n'
     for (let i = 0; i < phrase.length; i++) {
@@ -392,6 +413,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     if (touches.size === 2) {
       pinch = null
     }
+    if (k?.code === 'CapsLock') caps = !caps
     if (k) press(k, id)
     canvas.style.cursor = k ? 'pointer' : 'grabbing'
   })
@@ -506,9 +528,10 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     if (!key) return
     if (e.code !== 'Tab') e.preventDefault()
     if (!e.repeat) {
+      caps = e.getModifierState('CapsLock')
       start()
       press(key, e.code)
-    }
+    } else if (e.code === 'Backspace') project(key)
   })
   listen(window, 'keyup', (e) => release(e.code))
   listen(window, 'blur', () => {
@@ -523,6 +546,12 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
       lastX = lastZ = 0
       flashAt = performance.now()
     }
+    update()
+  }
+
+  function setHologram(on) {
+    hologram.toggle(on)
+    onHologram(on)
     update()
   }
 
@@ -542,6 +571,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     cancelAnimationFrame(raf)
     transition?.cancel()
     if (obj) dispose(obj.root)
+    hologram.dispose()
     renderer?.dispose()
   }
 
@@ -551,6 +581,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, toast
     importRecording,
     reset,
     setLight,
+    setHologram,
     demo,
     pause,
     destroy,

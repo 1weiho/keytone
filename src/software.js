@@ -234,7 +234,7 @@ export function software(canvas,camera){
   W=w;H=h;dpr=min(2.25,max(1.75,devicePixelRatio),Math.sqrt(4600000/(w*h)))
   base.width=canvas.width=round(w*dpr);base.height=canvas.height=round(h*dpr);old=''
  },
- draw(obj,lights,angle){
+ draw(obj,lights,angle,behind){
   const {b}=obj
   board=obj.board
   mv.multiplyMatrices(camera.matrixWorldInverse,board.matrixWorld)
@@ -245,7 +245,9 @@ export function software(canvas,camera){
   if(moved){
    c=cache;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);setup(b);old=hash
   }
-  c=g;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(base,0,0)
+  c=g;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
+  c.setTransform(dpr,0,0,dpr,0,0);behind(c)
+  c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0)
   c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingQuality='high'
   const keys=b.list.slice().sort((a,b)=>depth(a)-depth(b))
   hovered=keys.find(k=>k.mat.uniforms.hovering.value>0)

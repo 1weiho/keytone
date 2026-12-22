@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { layout, boards, banks } from '../src/layout.js'
 import { sliceRecording } from '../src/sampler.js'
 import { build, dispose } from '../src/model.js'
+import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.js'
 import * as T from 'three'
 // Geometry and hit tests need a texture surface but do not sample its pixels.
 global.document = {
@@ -62,6 +63,55 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   }
   dispose(obj.root)
   console.log('Layout, mesh and key hit tests passed for', b.name, b.size, total)
+}
+{
+  const keys = new Map(layout(0).list.map((k) => [k.code, k]))
+  const screen = createTranscript()
+  const type = (codes, options) => codes.forEach((code) => screen.strike(keys.get(code), options))
+  const text = () => screen.rows.map((row) => row.map((v) => v.text).join(''))
+  type(['KeyH'], { shift: true })
+  type(['KeyI', 'Space', 'Digit1', 'ShiftLeft', 'Knob'])
+  type(['Digit1', 'KeyA'], { shift: true, caps: true })
+  assert.deepEqual(text(), ['Hi 1!a'])
+  type(['Backspace', 'Escape'])
+  assert.deepEqual(text(), ['Hi 1!ESC'])
+  type(['Enter', 'KeyA', 'Enter', 'Backspace'])
+  assert.deepEqual(text(), ['Hi 1!ESC', 'a'])
+  screen.clear()
+  type(Array(COLS * 5).fill('KeyX'))
+  assert.equal(screen.rows.length, ROWS)
+  for (const row of screen.rows) assert(row.length < COLS)
+  for (let i = 0; i < boards.length; i++)
+    for (const k of layout(i).list) {
+      screen.clear()
+      screen.strike(k)
+      for (const v of screen.rows[0]) assert(v.text.length && v.width < COLS)
+    }
+  console.log('Hologram text tests passed')
+}
+{
+  // The display must stay behind the far edge and upright from either side.
+  const holo = createHologram({ instant: true }),
+    board = layout(0)
+  for (const yaw of [0, 0.4, Math.PI, Math.PI - 0.4])
+    for (const elevation of [0.3, 0.9, 1.5]) {
+      const camera = new T.PerspectiveCamera(19, 1.5, 2, 4000)
+      camera.position.set(
+        -Math.sin(yaw) * Math.cos(elevation) * 800,
+        Math.sin(elevation) * 800,
+        Math.cos(yaw) * Math.cos(elevation) * 800,
+      )
+      camera.lookAt(0, 0, 0)
+      camera.updateMatrixWorld()
+      holo.place({ board, y: 0, yaw, elevation, share: 0.54 })
+      const at = (x, y) =>
+        new T.Vector3(x, y, 0).applyMatrix4(holo.mesh.matrixWorld).project(camera)
+      assert(at(-WIDTH / 2, 0).x < at(WIDTH / 2, 0).x)
+      assert(at(0, 0).y < at(0, HEIGHT).y)
+      assert(at(0, 0).y > 0)
+    }
+  holo.dispose()
+  console.log('Hologram placement tests passed')
 }
 for (const name of Object.keys(banks)) {
   const buf = readFileSync(new URL('../public/audio/' + name + '.wav', import.meta.url))

@@ -24,6 +24,7 @@ Open the URL printed by Vite. Append `#library` to open the keyboard gallery or 
 - `index.html` and `src/main.jsx`: Vite entry and React root.
 - `src/App.jsx`, `src/Gallery.jsx`, `src/Specs.jsx`, `src/ui.jsx`, and `src/style.css`: controls, gallery, search, source details, and responsive layout.
 - `src/studio.js`: scene lifecycle, camera, lighting, input, and key movement.
+- `src/hologram.js`: projected typing display, off by default and switched from the view controls.
 - `src/layout.js` and `src/collection.js`: keyboard definitions, layouts, colors, and sound mappings.
 - `src/model.js`, `src/trim.js`, `src/legends.js`, and `src/software.js`: meshes, key legends, and Canvas rendering.
 - `src/sound.js` and `src/sampler.js`: playback, stereo positioning, and recording import.
