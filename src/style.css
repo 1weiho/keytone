@@ -26,6 +26,9 @@ nav canvas{width:51px;height:23px;filter:drop-shadow(0 1px 1px #24262740)}
 .sound,.listen{justify-self:end;display:flex;align-items:center;gap:10px}
 .icon{color:#34383a;width:40px;height:40px;border-radius:12px}
 .sound .icon{width:34px}
+a.icon{display:flex;align-items:center;justify-content:center;transition:background .18s,color .18s,transform .2s}
+a.icon:active{transform:scale(.96)}
+#github svg{width:19px;height:19px}
 .icon svg{width:21px;height:21px}
 .sep{height:21px;width:1px;background:#23272726;display:block;margin:0 6px}
 .sound .sep{margin:0 6px 0 12px}
@@ -262,3 +265,7 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  #library{padding:0 6px}#filters button{padding:6px 7px;font-size:11.5px}
  #sw{font-size:11px}
 }
+/* Make room for the GitHub link beside the sound controls. */
+@media(min-width:721px) and (max-width:1050px) and (min-height:541px){#volume{width:56px}}
+@media(min-width:721px) and (max-width:780px) and (min-height:541px){header{column-gap:12px}#volume{width:44px}}
+@media(max-width:340px) and (orientation:portrait){#volume{width:44px}}
