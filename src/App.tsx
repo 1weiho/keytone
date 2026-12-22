@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from 'react'
 import { boards } from './layout.ts'
+import { lighting, type Effect } from './lighting.ts'
 import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.ts'
 import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
@@ -18,7 +19,6 @@ import { Icon, IconButton, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
 import type { Timer, Toast } from './types.ts'
 
-const lights = ['Off', 'Ripple', 'Rainbow', 'Cool white']
 const views: [IconName, string][] = [
   ['cube', '3D view'],
   ['top', 'Top view'],
@@ -58,8 +58,17 @@ function Sound({ onInfo }: { onInfo: () => void }) {
   )
 }
 
+// A small preview of the colors in an effect.
+function swatch({ colors, under, sat = 1 }: Effect) {
+  const stops = colors
+    ? [...(under?.colors ?? []), ...colors]
+    : [0, 60, 120, 180, 240, 300].map((hue) => `hsl(${hue} 100% ${100 - 50 * sat}%)`)
+  return `conic-gradient(${[...stops, stops[0]].join(',')})`
+}
+
 interface ToolsProps {
   studio: Studio
+  board: string
   view: number
   light: number
   hologram: boolean
@@ -68,8 +77,9 @@ interface ToolsProps {
   toast: Toast
 }
 
-function Tools({ studio, view, light, hologram, menu, toggle, toast }: ToolsProps) {
+function Tools({ studio, board, view, light, hologram, menu, toggle, toast }: ToolsProps) {
   const [expanded, setExpanded] = useState(false)
+  const { effects, note } = lighting[board]
   useEffect(() => {
     const sync = () => setExpanded(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', sync)
@@ -109,8 +119,8 @@ function Tools({ studio, view, light, hologram, menu, toggle, toast }: ToolsProp
       <IconButton
         id="light"
         name="light"
-        label={'Backlight: ' + lights[light]}
-        className={light >= 2 ? 'on' : ''}
+        label={effects.length ? 'Backlight: ' + (effects[light - 1]?.name ?? 'Off') : 'No backlight'}
+        className={light ? 'on' : ''}
         aria-expanded={menu === 'light'}
         onClick={() => toggle('light')}
       />
@@ -141,18 +151,24 @@ function Tools({ studio, view, light, hologram, menu, toggle, toast }: ToolsProp
       />
       {menu === 'light' && (
         <div className="popover" id="lights">
-          {lights.map((name, i) => (
-            <Choice
-              key={name}
-              selected={light === i}
-              onClick={() => {
-                studio.setLight(i)
-                toggle(null)
-              }}
-            >
-              {name}
-            </Choice>
-          ))}
+          {effects.length > 0 &&
+            [undefined, ...effects].map((effect, i) => (
+              <Choice
+                key={effect?.name ?? 'Off'}
+                selected={light === i}
+                onClick={() => {
+                  studio.setLight(i)
+                  toggle(null)
+                }}
+              >
+                <i
+                  className="swatch"
+                  style={{ background: effect ? swatch(effect) : '#d5d8d9' }}
+                />
+                {effect?.name ?? 'Off'}
+              </Choice>
+            ))}
+          <div className="desc">{note}</div>
         </div>
       )}
     </aside>
@@ -356,6 +372,7 @@ export default function App() {
               <Specs {...spec} studio={studio} menu={menu} toggle={toggle} />
               <Tools
                 studio={studio}
+                board={spec.board.id}
                 view={view}
                 light={light}
                 hologram={hologram}

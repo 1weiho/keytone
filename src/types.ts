@@ -1,3 +1,4 @@
+import type { Spot } from './lighting.ts'
 import type {
   BoxGeometry,
   BufferGeometry,
@@ -55,7 +56,6 @@ interface BoardBase {
   depthMM?: number
   radius?: number
   offset?: number
-  lights?: number
   shell?: string
   base?: string
   plate?: string
@@ -115,10 +115,14 @@ export type PaintUniforms = {
   glow: IUniform<number>
   hovering: IUniform<number>
   pressure: IUniform<number>
+  shine: IUniform<number>
+  sheer: IUniform<number>
+  led: IUniform<number>
 }
 export type HaloUniforms = {
   clr: IUniform<Color>
   amount: IUniform<number>
+  side: IUniform<number>
 }
 export interface PaintMaterial extends ShaderMaterial {
   uniforms: PaintUniforms
@@ -140,8 +144,13 @@ export interface Key extends KeyDef {
   motion: number
   speed: number
   aim: number
-  flash: number
   hit: number
+  freed: number
+  // Backlight state. Turn counts keystrokes, so effects can step through colors.
+  press: number
+  turn: number
+  heat: number
+  spill: number
 }
 
 // A decorative part on the deck.
@@ -158,6 +167,30 @@ export interface Trim {
   art?: HTMLCanvasElement
 }
 
+// One segment of a light bar or light zone. U runs along the bar from 0 to 1.
+export interface Strip {
+  x: number
+  z: number
+  w: number
+  h: number
+  r: number
+  // Height above the deck, and thickness.
+  rise: number
+  lift: number
+  u: number
+  off: string
+  // Lights only when an effect uses the bar as a meter.
+  meter?: boolean
+}
+export interface Cell extends Strip {
+  mat: PaintMaterial
+}
+// Colors sampled from the current effect, as RGB triplets multiplied by their level.
+export interface Zone {
+  points: Spot[]
+  colors: Float32Array
+}
+
 export type Layout<K extends KeyDef = KeyDef> = Board & {
   idx: number
   list: K[]
@@ -170,6 +203,11 @@ export interface BuiltBoard {
   root: Group
   board: Group
   b: Layout<Key>
+  cells: Cell[]
+  // Glow on the desk, clockwise from the right.
+  aura?: Zone
+  // Light in the case or its lettering, from left to right.
+  wash?: Zone
 }
 
 // What the interface needs to know about the selected keyboard.

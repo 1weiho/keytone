@@ -1,7 +1,8 @@
-import {trim,drawTrim} from './trim.ts'
+import {trim,drawTrim,strips} from './trim.ts'
+import {lighting} from './lighting.ts'
 import * as T from 'three'
 import {legend} from './legends.ts'
-import type {BuiltBoard,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,PaintMaterial,PaintUniforms} from './types.ts'
+import type {BuiltBoard,Cell,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,PaintMaterial,PaintUniforms,Zone} from './types.ts'
 // Height, inset, corner radius, ambient light and dish depth of one loft section.
 type Ring=[h:number,i:number,r:number,a:number,depth?:number]
 const {PI,sin,cos}=Math
@@ -64,8 +65,17 @@ const paintFragment=`
  varying float occ;
  varying vec2 st;
  uniform vec3 base,lit;
- uniform float metal,mark,glow,pressure,hovering;
+ uniform float metal,mark,glow,pressure,hovering,shine,sheer,led;
  uniform sampler2D label;
+ #ifdef WASH
+ uniform vec3 wash[8];
+ uniform float span;
+ vec3 washed(){
+  float q=clamp(vP.x/span+.5,0.,1.)*7.;
+  int i=int(min(6.,floor(q)));
+  return mix(wash[i],wash[i+1],q-float(i));
+ }
+ #endif
  float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
  void main(){
  vec3 N=normalize(vN),V=normalize(cameraPosition-vP);
@@ -82,10 +92,11 @@ const paintFragment=`
   diffuse+=N.y*(-.042*dish-.016+ .018*cos((st.x-.5)*5.));
  }
  float env=smoothstep(-.18,.06,R.y)*.18+.31*pow(max(0.,dot(R,normalize(vec3(-.78,.6,.1)))),12.)+.27*smoothstep(.62,.83,R.y);
+ float ink=0.;
  vec3 pigment=base;
  if(mark>.5&&N.y>.62){
   vec4 l=texture2D(label,st);
-  pigment=mix(pigment,l.rgb,l.a);
+  pigment=mix(pigment,l.rgb,l.a);ink=l.a;
  }
  vec3 color=pigment*diffuse+vec3(.043,.045,.05)*soft+vec3(.14)*rim+vec3(.1,.11,.13)*edge;
  color=mix(color,pigment*(.62+.18*nl+.68*env)+.05*edge+.09*soft,metal);
@@ -98,16 +109,29 @@ const paintFragment=`
   color+=.115*exp(-169.*(facing-.832)*(facing-.832))*occ;
   color+=.025*abs(N.x)*occ;
  }
+ #ifdef WASH
+ // The case and its lettering take their color from the nearest part of the effect.
+ vec3 zone=washed();
+ float power=max(zone.r,max(zone.g,zone.b));
+ zone/=max(power,.001);
+ color=mix(color,zone*(.3+.7*color),power*sheer);
+ color=mix(color,zone*.84+.16,power*shine*ink);
+ #else
  color+=lit*glow*(.018+.37*pow(max(0.,1.-occ),1.13)+.065*(1.-max(0.,N.y)));
+ color=mix(color,lit*(.3+.7*color),sheer*(.4+.6*(1.-max(0.,N.y))));
+ // Legends are brightest right above the LED.
+ float away=led<0.?1.-st.y:st.y;
+ color=mix(color,lit*.84+.16,ink*shine*(1.-.55*abs(led)*smoothstep(.25,.85,away)));
+ #endif
  color+=vec3(.006,.024,.028)*hovering;
- color=mix(color,color*.82+lit*.065,pressure);
+ color=mix(color,color*.82+lit*.065*min(1.,glow+shine),pressure);
  color+=(hash(gl_FragCoord.xy)-.5)*(.018+.022*metal);
  gl_FragColor=vec4(color,1.);
  }`
 function paint(color:string,metal=0,canvas:HTMLCanvasElement|null=null){
  const label=canvas?new T.CanvasTexture(canvas):null
  if(label){label.anisotropy=6;label.minFilter=T.LinearMipmapLinearFilter;label.magFilter=T.LinearFilter}
- const uniforms:PaintUniforms={base:{value:col(color)},lit:{value:col('#32e7cf')},metal:{value:metal},mark:{value:label?1:0},label:{value:label},glow:{value:0},hovering:{value:0},pressure:{value:0}}
+ const uniforms:PaintUniforms={base:{value:col(color)},lit:{value:col('#32e7cf')},metal:{value:metal},mark:{value:label?1:0},label:{value:label},glow:{value:0},hovering:{value:0},pressure:{value:0},shine:{value:0},sheer:{value:0},led:{value:0}}
  return new T.ShaderMaterial({uniforms,vertexShader:paintVertex,fragmentShader:paintFragment}) as PaintMaterial
 }
 function housing(parent:T.Object3D,w:number,d:number,h:number,r:number,b:number,color:string,met:number,x:number,y:number,z:number){
@@ -156,10 +180,30 @@ function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
  if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,d&&!bar)
  return cache[hash]
 }
-function halo(parent:T.Object3D,k:KeyDef,y:number){
- const uniforms:HaloUniforms={clr:{value:col('#27ffd7')},amount:{value:0}}
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 v;uniform float amount;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));gl_FragColor=vec4(clr,t*amount);}`}) as HaloMaterial
+// Light on the desk, colored by the nearest of 16 points around the case.
+function desk(parent:T.Object3D,b:Layout,colors:Float32Array,strength:number){
+ const {width:w,depth:d}=b
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)},ring:{value:colors},strength:{value:strength}},
+ vertexShader:`varying vec2 point;void main(){point=position.xy*vec2(1.,-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 point;uniform vec2 halfSize;uniform vec3 ring[16];uniform float strength;
+ void main(){
+ vec2 q=abs(point)-halfSize+8.;
+ float d=length(max(q,0.))+min(max(q.x,q.y),0.)-8.;
+ vec2 e=point/halfSize;
+ float a=fract(atan(e.y,e.x)/6.2831853+1.)*16.;
+ int i=int(floor(a))%16;
+ vec3 c=mix(ring[i],ring[(i+1)%16],fract(a));
+ float m=max(c.r,max(c.g,c.b));
+ float t=exp(-max(0.,d+3.)/24.)*(1.-smoothstep(55.,95.,d));
+ gl_FragColor=vec4(c/max(m,.001),m*t*strength);
+ }`})
+ const glow=mesh(parent,new T.PlaneGeometry(w+200,d+200),mat,0,.05,0)
+ glow.rotation.x=-PI/2;glow.renderOrder=-.5
+}
+function halo(parent:T.Object3D,k:KeyDef,y:number,led:number){
+ const uniforms:HaloUniforms={clr:{value:col('#27ffd7')},amount:{value:0},side:{value:led}}
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 v;uniform float amount,side;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));t*=1.-.45*abs(side)+.9*side*(.5-v.y);gl_FragColor=vec4(clr,t*amount);}`}) as HaloMaterial
  const m=mesh(parent,new T.PlaneGeometry(19*k.w+5,19*k.h+5),mat,k.x,y,k.z)
  m.rotation.x=-PI/2;return m
 }
@@ -180,25 +224,38 @@ function dial(p:T.Object3D,tint?:string){
 }
 export function build(b:Layout):BuiltBoard{
  const root=new T.Group(),board=new T.Group(),cache:Record<string,T.BufferGeometry>={}
- const {idx,width:w,depth:d,deck:Y}=b,n=idx===0,duck=idx===2
+ const {idx,width:w,depth:d,deck:Y}=b,n=idx===0,duck=idx===2,light=lighting[b.id]
+ let aura:Zone|undefined,wash:Zone|undefined
+ if(light.aura){
+  aura={colors:new Float32Array(48),points:Array.from({length:16},(_,i)=>({x:cos(i*PI/8)*w/2,z:sin(i*PI/8)*d/2}))}
+  desk(root,b,aura.colors,light.aura)
+ }
+ // Parts of the case that light up share one row of colors.
+ const lit=(part:T.Mesh<T.BufferGeometry,PaintMaterial>,sheer:number,shine:number)=>{
+  wash??={colors:new Float32Array(24),points:Array.from({length:8},(_,i)=>({x:(i/7-.5)*w,z:shine?-d/2:0}))}
+  part.material.defines={WASH:''}
+  part.material.uniforms.sheer.value=sheer;part.material.uniforms.shine.value=shine
+  Object.assign(part.material.uniforms,{wash:{value:wash.colors},span:{value:w}})
+ }
  floorShadow(root,b);root.add(board)
  board.rotation.x=b.angle*PI/180;board.position.y=d/2*sin(board.rotation.x)+1.2
  const r=b.radius||(n?6.4:duck?2.55:3.1),offset=b.offset||0
- housing(board,w-(duck?3:5),d-(duck?4:5),Y*.53,r-.6,.96,b.base||b.shell||(n?'#d9dcde':'#181a20'),.12,0,0,0)
+ const base=housing(board,w-(duck?3:5),d-(duck?4:5),Y*.53,r-.6,.96,b.base||b.shell||(n?'#d9dcde':'#181a20'),.12,0,0,0)
  housing(board,w-.8,d-.8,.66,r,.2,n?'#777f87':'#13161a',.3,0,Y*.49,0)
- housing(board,w,d,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
+ const shell=housing(board,w,d,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
+ if(light.shell)for(const part of [base,shell])lit(part,light.shell,0)
  const y=Y*1.04+1.55
  housing(board,b.W+(n?1.7:.85),b.D+(n?1.7:.85),.48,Math.min(3.4,r-.7),.18,b.plate||(n?'#939497':'#16181e'),.25,0,y-.25,offset)
  housing(board,b.W+.22,b.D+.22,.55,2,.19,b.plate||(n?'#393d40':'#0d0e12'),0,0,y-.22,offset)
  for(const p of trim(b)){
   const art=drawTrim(p),part=housing(board,p.w,p.h,p.lift,p.r,.135,p.color,.18,p.x,y+.34,p.z)
-  if(art){part.material.dispose();part.material=paint(p.color,.04,art)}
+  if(art){part.material.dispose();part.material=paint(p.color,.04,art);if(b.id==='fal')lit(part,0,1)}
  }
  if(n)for(const s of [-1,1]){
   const x=s*(w/2-3.6),z=-b.D/2+9.5
   housing(board,2.03,15.8,.55,1,.16,'#858a8f',.6,x,y-.22,z)
-  for(let i=0;i<10;i++)housing(board,1.26,1.31,.26,.34,.08,i<4?'#5fddff':'#37ffe1',0,x,y+.31,z+(i-4.5)*1.49)
  }
+ const cells:Cell[]=strips(b).map(s=>({...s,mat:housing(board,s.w,s.h,s.lift,s.r,.08,s.off,0,s.x,y+.31+s.rise,s.z).material}))
  if(duck){
   for(const s of [-1,1]){
    housing(board,3.8,d-.5,Y*.58,1.75,.6,'#383e48',.34,s*(w/2-2),Y*.5,0)
@@ -229,8 +286,10 @@ export function build(b:Layout):BuiltBoard{
    solid(board,10,3.5,10,duck?'#c48483':idx===1?'#a63330':'#dbdad8',k.x,y+2.4,k.z)
    if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,n?'#dddde1':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
   }
-  const glow=halo(board,k,y+.69)
+  const glow=halo(board,k,y+.69,light.led)
   const art=legend(k,idx),mat=paint(k.color,0,art)
+  mat.uniforms.led.value=light.led
+  const rim=Math.abs(k.x)+k.w*9.5>b.W/2-1||Math.abs(k.z-offset)+k.h*9.5>b.D/2-1
   const body=mesh(node,cap(k,b,cache),mat)
   let wheel:T.Group|undefined
   if(knob){
@@ -242,11 +301,11 @@ export function build(b:Layout):BuiltBoard{
   }
   const pick=mesh(node,new T.BoxGeometry(k.w*19-.65,b.capHeight+(knob?(b.knob?3.4:11):0),k.h*19-.65),new T.MeshBasicMaterial(),0,(b.capHeight+(knob?(b.knob?3.4:11):0))/2,0)
   pick.visible=false
-  const key:Key=Object.assign(k,{node,body,halo:glow,pick,wheel,art,mat,rest,motion:0,speed:0,aim:0,flash:0,hit:-Infinity})
+  const key:Key=Object.assign(k,{node,body,halo:glow,pick,wheel,art,mat,rest,motion:0,speed:0,aim:0,hit:-Infinity,freed:-Infinity,press:0,turn:0,heat:0,spill:knob?0:light.spill*(rim?light.edge||1:1)})
   pick.userData.key=key
  }
  // Every key in the list has its meshes now.
- return {root,board,b:b as Layout<Key>}
+ return {root,board,b:b as Layout<Key>,cells,aura,wash}
 }
 export function dispose(root:T.Object3D){
  root.traverse(m=>{

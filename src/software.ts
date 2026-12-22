@@ -1,9 +1,10 @@
 import {trim,drawTrim} from './trim.ts'
+import {lighting} from './lighting.ts'
 import {Matrix4,LinearSRGBColorSpace,type Object3D,type PerspectiveCamera} from 'three'
 import type {BuiltBoard,Key,Layout,Point} from './types.ts'
 type Paint=string|CanvasGradient
 type Stop=[at:number,color:string]
-type Sprite={hash:string,light:number,buffer:HTMLCanvasElement,X:number,Y:number}
+type Sprite={hash:string,buffer:HTMLCanvasElement,X:number,Y:number}
 // Canvas renderer for devices without WebGL. Draw projected, bevelled solids in
 // depth order using the same positions, camera and key travel as the GL models.
 const {cos,sin,PI,min,max,round}=Math
@@ -16,11 +17,16 @@ function shade(color:string,t:number,l=0){
  if(colors.size<2200)colors.set(key,result)
  return result
 }
-const mix=(c:string,d:string,w:number)=>'#'+[1,3,5].map(i=>round(parseInt(c.substring(i,i+2),16)*(1-w)+parseInt(d.substring(i,i+2),16)*w).toString(16).padStart(2,'0')).join('')
+// Level and color of one RGB triplet in a zone.
+function zone(colors:Float32Array,i:number):[level:number,color:string]{
+ const [r,g,b]=colors.subarray(i*3,i*3+3),top=max(r,g,b)
+ return [top,top<.01?'#000000':'#'+[r,g,b].map(v=>round(v/top*255).toString(16).padStart(2,'0')).join('')]
+}
 export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  const g=canvas.getContext('2d')!,clip=new Matrix4(),mv=new Matrix4()
  let dpr:number,W:number,H:number,board:Object3D,scale:number
  const base=document.createElement('canvas'),cache=base.getContext('2d')!
+ const stencil=document.createElement('canvas'),ink=stencil.getContext('2d')!
  let old=''
  let c=g
  function loc(x:number,y:number,z:number):Point{
@@ -98,8 +104,6 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   if(n)for(const s of [-1,1]){
    const x=s*(w/2-3.6),z=-b.D/2+9.5
    box(x,Y+.3,z,2.09,15.9,1.035,'#9da2a6')
-   shadow(rr(x,Y+.4,z,1.31,15.47,.65),'#4ceeff',1)
-   for(let j=0;j<10;j++)box(x,Y+.47,z+(j-4.5)*1.49,1.21,1.14,.25,j>5?'#bcfffa':'#edffff')
   }
   if(i<2){
    for(let j=0;j<2;j++){
@@ -115,11 +119,9 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   const w=k.w*19-(duck?1.26:n?.78:1.12),d=k.h*19-(duck?1.26:n?.78:1.12),R=k.corner||(duck?1.55:n?3.8:2.92),I=duck?2.57:n?.98:1.36
   const u=w-2*I,v=d-2*I,y=Y+h
   const pt=loc(x,y,z),left=loc(x-w/2,y,z),right=loc(x+w/2,y,z)
-  const lg=k.mat.uniforms.lit.value.getHexString(LinearSRGBColorSpace)
-  const lit='#'+lg
-  const cap=mix(k.color,lit,.064*k.flash),m=1-k.motion*.19
+  const m=1-k.motion*.19
   const bright=(n?.984:.99)-(x/b.width+.15)*.03-(z/b.depth)*.049
-  const color=(f:number,l=0)=>shade(cap,round(f*bright*m*1000)/1000,l)
+  const color=(f:number,l=0)=>shade(k.color,round(f*bright*m*1000)/1000,l)
   const pos=loc(x,b.deck+2,z),delta=Math.hypot(pt[0]-pos[0],pt[1]-pos[1])
   if(delta>scale*h*.34){
    const y0=b.deck*1.04+2
@@ -128,15 +130,9 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
     for(const p of parts)box(x+p*(w*.5-8),y0+j*.86,z,p===0?13:6,13,1.7,j<3?color(.38):color(.25))
    }
   }
-  if(k.flash>.02){
-   const p=rr(x,Y-.15,z,w+1.65,d+1.65,R)
-   c.save();c.globalAlpha=k.flash*.96
-   c.shadowColor=lit;c.shadowBlur=scale*1.75*dpr;fill(p,lit,.55);c.restore()
-  }
   const sh=rr(x+.23,Y-.15,z+.14,w+.21,d+.21,R)
   fill(sh,'rgba(0,0,0,.48)',1.1)
   const steps=max(4,min(12,Math.ceil(delta*.52)))
-  const blend=lg!=='000000'&&k.flash>.05
   let side=gradient(left,right,[[0,color(.75,5)],[.035,color(.87,5)],[.115,color(.73,3)],[.27,color(.66)],[.78,color(.58)],[.95,color(.51)],[1,color(.67,3)]])
   for(let j=0;j<=steps;j++){
    const t=j/steps,inner=I*t*.79
@@ -144,7 +140,6 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    fill(sidePath,side,.26)
    const opacity=round((1-t)*.47*100)/100
    if(opacity>0)fill(sidePath,'rgba(9,11,19,'+opacity+')')
-   if(blend)fill(sidePath,lit+round(k.flash*(1-t)*112).toString(16).padStart(2,'0'))
   }
   const l=loc(x-w*.38,y,z-d*.48),r=loc(x+w*.38,y,z+d*.49)
   const rim=rr(x,y-.39,z,u+.58,v+.58,R-.4,a)
@@ -202,13 +197,12 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  }
  // Isolate the projected caps so normal typing only redraws moving parts.
  const sprites=new WeakMap<Key,Sprite>()
- function sprite(k:Key,b:Layout<Key>,angle:number,hash:string,light:number){
+ function sprite(k:Key,b:Layout<Key>,angle:number,hash:string){
   if(k.motion||k.wheel||hovered===k||scale>7){
    drawKey(k,b,angle);return
   }
-  const baseGlow=(light===2?.79:light===3?.56:0)
   let stored=sprites.get(k)
-  if(!stored||stored.hash!==hash||stored.light!==light){
+  if(!stored||stored.hash!==hash){
    const points:Point[]=[]
    for(let i of [-1,1])for(let j of [-1,1])for(let y of [k.rest-5,k.rest+b.capHeight+3])
     points.push(loc(k.x+i*k.w*9.5,y,k.z+j*k.h*9.5))
@@ -217,20 +211,73 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    const buffer=stored?.buffer||document.createElement('canvas')
    buffer.width=Math.ceil((max(...xs)+pad)*dpr-X);buffer.height=Math.ceil((max(...ys)+pad)*dpr-Y)
    if(buffer.width>4096||buffer.height>4096){drawKey(k,b,angle);return}
-   const save=c,real=k.flash
+   const save=c
    c=buffer.getContext('2d')!;c.setTransform(dpr,0,0,dpr,-X,-Y);c.imageSmoothingQuality='high'
-   k.flash=baseGlow;drawKey(k,b,angle);k.flash=real;c=save
-   stored={hash,light,buffer,X,Y};sprites.set(k,stored)
+   drawKey(k,b,angle);c=save
+   stored={hash,buffer,X,Y};sprites.set(k,stored)
   }
   const {buffer,X,Y}=stored
-  if(k.flash>baseGlow+.018){
-   const clr='#'+k.mat.uniforms.lit.value.getHexString(LinearSRGBColorSpace)
-   const p=rr(k.x,k.rest,k.z,k.w*19+1.1,k.h*19+1.1,3)
-   c.globalAlpha=k.flash
-   fill(p,clr,.75)
-   c.globalAlpha=1
-  }
   c.drawImage(buffer,X/dpr,Y/dpr,buffer.width/dpr,buffer.height/dpr)
+ }
+ // Keys are cached unlit. Light goes under them first, then over the walls and legends.
+ const colorOf=(k:Key)=>'#'+k.mat.uniforms.lit.value.getHexString(LinearSRGBColorSpace)
+ function under(k:Key,b:Layout<Key>){
+  const v=k.halo.material.uniforms.amount.value
+  if(v<.02)return
+  const y=b.deck*1.04+2.4,color=colorOf(k),lean=k.halo.material.uniforms.side.value*.8
+  c.globalAlpha=v*.4;fill(rr(k.x,y,k.z+lean,k.w*19+4,k.h*19+4,4),color)
+  c.globalAlpha=v;fill(rr(k.x,y,k.z+lean*.5,k.w*19+.8,k.h*19+.8,3),color)
+  c.globalAlpha=1
+ }
+ function over(k:Key,b:Layout<Key>){
+  const {glow,shine,sheer}=k.mat.uniforms
+  if(k.wheel||max(glow.value,shine.value,sheer.value)<.02)return
+  const {x,z}=k,Y=k.node.position.y,tall=b.idx===2||b.profile==='high',color=colorOf(k)
+  const a=tall?[.125,.125,.047,-.035,-.105,-.118][k.row]:0,y=Y+b.capHeight+(tall?[1.25,1.25,.35,0,.4,.85][k.row]:0)
+  const w=k.w*19-1.1,d=k.h*19-1.1,I=tall?2.57:b.idx?1.36:.98,R=k.corner||2.9
+  const top=rr(x,y,z,w-2*I,d-2*I,R-.5,a),wall=new Path2D()
+  wall.rect(0,0,W,H);wall.addPath(top)
+  c.save();c.clip(wall,'evenodd');c.globalAlpha=min(.8,glow.value*.26+sheer.value*.6);fill(rr(x,Y+.4,z,w,d,R),color);c.restore()
+  if(sheer.value>.02){c.globalAlpha=sheer.value*.4;fill(top,color);c.globalAlpha=1}
+  if(shine.value>.02)label(k.art,color,shine.value,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+ }
+ // Artwork recolored as light.
+ function label(art:HTMLCanvasElement,color:string,alpha:number,at:Point,dx:Point,dz:Point,w:number,d:number){
+  const u=stencil.width=Math.ceil(art.width/2),v=stencil.height=Math.ceil(art.height/2)
+  ink.drawImage(art,0,0,u,v);ink.globalCompositeOperation='source-in';ink.fillStyle=color;ink.fillRect(0,0,u,v)
+  c.save();c.globalAlpha=min(1,alpha)
+  c.transform((dx[0]-at[0])*2,(dx[1]-at[1])*2,(dz[0]-at[0])*2,(dz[1]-at[1])*2,...at)
+  c.drawImage(stencil,-w/2,-d/2,w,d);c.restore()
+ }
+ function desk({b,aura}:BuiltBoard){
+  if(!aura)return
+  const strength=lighting[b.id].aura!
+  for(const [i,p] of aura.points.entries()){
+   const [level,color]=zone(aura.colors,i)
+   if(level<.02)continue
+   const at=loc(p.x,0,p.z),r=scale*52,g=c.createRadialGradient(...at,0,...at,r)
+   g.addColorStop(0,color+'b0');g.addColorStop(1,color+'00')
+   c.globalAlpha=level*strength*.6;c.fillStyle=g;c.fillRect(at[0]-r,at[1]-r,r*2,r*2)
+  }
+  c.globalAlpha=1
+ }
+ function caseLight({b,wash}:BuiltBoard){
+  if(!wash)return
+  const Y=b.deck*1.04+1.55,{width:w,depth:d}=b,shell=lighting[b.id].shell
+  const row=(alpha:number)=>gradient(loc(-w/2,Y,0),loc(w/2,Y,0),wash.points.map((_,i)=>{
+   const [level,color]=zone(wash.colors,i)
+   return [i/7,color+round(level*alpha*255).toString(16).padStart(2,'0')]
+  }))
+  if(shell){
+   const frame=rr(0,Y+.15,0,w-.2,d-.2,b.radius||3)
+   frame.addPath(rr(0,Y+.15,b.offset||0,b.W+.9,b.D+.9,2))
+   c.fillStyle=row(shell);c.fill(frame,'evenodd')
+   return
+  }
+  for(const p of b.pieces||[])if(p.art){
+   const y=Y+.34+p.lift,mid=zone(wash.colors,3)
+   label(p.art,mid[1],mid[0],loc(p.x,y,p.z),loc(p.x+.5,y,p.z),loc(p.x,y,p.z+.5),p.w,p.h)
+  }
  }
  let hovered:Key|undefined
  return {
@@ -238,7 +285,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   W=w;H=h;dpr=min(2.25,max(1.75,devicePixelRatio),Math.sqrt(4600000/(w*h)))
   base.width=canvas.width=round(w*dpr);base.height=canvas.height=round(h*dpr);old=''
  },
- draw(obj:BuiltBoard,lights:number,angle:number,behind:(c:CanvasRenderingContext2D)=>void){
+ draw(obj:BuiltBoard,angle:number,behind:(c:CanvasRenderingContext2D)=>void){
   const {b}=obj
   board=obj.board
   mv.multiplyMatrices(camera.matrixWorldInverse,board.matrixWorld)
@@ -250,12 +297,18 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    c=cache;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);setup(b);old=hash
   }
   c=g;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
-  c.setTransform(dpr,0,0,dpr,0,0);behind(c)
+  c.setTransform(dpr,0,0,dpr,0,0);desk(obj);behind(c)
   c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0)
   c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingQuality='high'
+  caseLight(obj)
+  for(const s of obj.cells)box(s.x,b.deck*1.04+1.86+s.rise+s.lift,s.z,s.w,s.h,s.r,'#'+s.mat.uniforms.base.value.getHexString(LinearSRGBColorSpace))
   const keys=b.list.slice().sort((a,b)=>depth(a)-depth(b))
   hovered=keys.find(k=>k.mat.uniforms.hovering.value>0)
-  for(const key of keys){ if(moved)drawKey(key,b,angle);else sprite(key,b,angle,hash,lights) }
+  for(const key of keys)under(key,b)
+  for(const key of keys){
+   if(moved)drawKey(key,b,angle);else sprite(key,b,angle,hash)
+   over(key,b)
+  }
  }
  }
 }

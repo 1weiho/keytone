@@ -1,4 +1,4 @@
-import type {Layout,Trim} from './types.ts'
+import type {Layout,Strip,Trim} from './types.ts'
 // Physical deck parts in millimetres. Both renderers share the same artwork.
 export function trim(b:Layout):Trim[]{
  if(!b.id||!b.form)return []
@@ -14,7 +14,7 @@ export function trim(b:Layout):Trim[]{
   case 'k2':
    for(let s of [-1,1])add(s*(right-3.7),0,6.8,d-1.3,'#b3794c',.65,'wood','#83512c',1.25)
    break
-  case 'woot':add(right-26,9,35,3.85,'#39669f',1.9,'rgb');break
+  case 'woot':add(right-26,9,35,3.85,'#17191f',1.9);break
   case 'azoth':
    add(right-27,top,36.8,16.9,'#13151a',1.45,'ROG','#e7ecf9',1.1)
    add(right-5,top,6.4,12,'#242930',1,'roller','#111218',3)
@@ -52,6 +52,26 @@ export function trim(b:Layout):Trim[]{
  }
  return out
 }
+// Light bars and other lit parts outside the keys.
+export function strips(b:Layout):Strip[]{
+ const out:Strip[]=[],{width:w,depth:d,id}=b,offset=b.offset||0,right=w/2
+ const bar=(n:number,cell:(i:number,u:number)=>Omit<Strip,'u'>)=>{
+  for(let i=0;i<n;i++){const u=n>1?i/(n-1):0;out.push({...cell(i,u),u})}
+ }
+ switch(id){
+  case 'air75':
+   for(const s of [-1,1])bar(10,i=>({x:s*(right-3.6),z:-b.D/2+9.5+(4.5-i)*1.49,w:1.26,h:1.31,r:.34,rise:0,lift:.26,off:'#c3cbce'}))
+   break
+  case 'woot':bar(14,(_,u)=>({x:right-26+(u-.5)*31,z:9,w:2.05,h:2.1,r:.5,rise:1,lift:.24,off:'#2b2f38'}));break
+  case 'rv3':bar(10,(_,u)=>({x:98+(u-.5)*40,z:12.2,w:2.2,h:.95,r:.4,rise:1,lift:.2,off:'#292d2a',meter:true}));break
+  case 'glorious':
+   for(const s of [-1,1])bar(12,(_,u)=>({x:s*(right-2.4),z:(.5-u)*(d-24),w:1.7,h:(d-24)/11-.3,r:.5,rise:0,lift:.4,off:'#d9a6ae'}))
+   // The badge sits on top of its own lit frame.
+   bar(1,()=>({x:right-23,z:offset-b.D/2+28,w:41.4,h:15,r:1.6,rise:0,lift:.5,off:'#8d4550'}))
+   break
+ }
+ return out
+}
 export function drawTrim(p:Trim):HTMLCanvasElement|undefined{
  if(!p.label)return
  const image=document.createElement('canvas'),W=image.width=Math.round(7*p.w),H=image.height=Math.round(7*p.h)
@@ -68,8 +88,6 @@ export function drawTrim(p:Trim):HTMLCanvasElement|undefined{
   for(let x=2;x<W;x+=6){c.fillStyle='#00000060';c.fillRect(x,0,2,H);c.fillStyle='#ffffff48';c.fillRect(x+2,0,2,H)}
  }else if(p.label==='wave'){
   for(let x=0;x<W;x+=56)for(let r=6;r<=28;r+=5){c.beginPath();c.arc(x,H*.85,r,Math.PI,2*Math.PI);c.stroke()}
- }else if(p.label==='rgb'){
-  for(let x=0;x<W;x+=8){c.fillStyle='hsl('+(145+x/W*150)+' 95% 69%)';c.fillRect(x,0,7,H)}
  }else{
   const vertical=p.label==='strap'
   c.translate(W/2,H/2)

@@ -6,6 +6,8 @@ import { initial, markUsed, parse, serialize } from '../src/recent.ts'
 import { sliceRecording } from '../src/sampler.ts'
 import { build, dispose } from '../src/model.ts'
 import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
+import { HIT_LIFE, ambient, barGlow, glow, lighting } from '../src/lighting.ts'
+import type { Moment, Tint } from '../src/lighting.ts'
 import type { Key } from '../src/types.ts'
 import * as T from 'three'
 // Geometry and hit tests need a texture surface but do not sample its pixels.
@@ -66,6 +68,58 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   }
   dispose(obj.root)
   console.log('Layout, mesh and key hit tests passed for', b.name, b.size, total)
+}
+{
+  assert.deepEqual(Object.keys(lighting).sort(), boards.map((b) => b.id).sort())
+  const tint: Tint = { r: 0, g: 0, b: 0, v: 0 }
+  const valid = (name: string, { r, g, b, v }: Tint) => {
+    for (const n of [r, g, b, v]) assert(n >= 0 && n <= 1, name + ' ' + [r, g, b, v])
+    return v
+  }
+  const looks = new Set<string>()
+  for (const [i, board] of boards.entries()) {
+    const { effects, note, ...lamps } = lighting[board.id]
+    const b = layout(i),
+      obj = build(b)
+    assert(note.length < 110, board.id + ' note is too long')
+    assert.equal(new Set(effects.map((e) => e.name)).size, effects.length)
+    // Boards without LEDs stay dark. No two others share a look.
+    assert.equal(effects.length === 0, ['pop', 'hh', 'cherry'].includes(board.id))
+    if (effects.length) looks.add(JSON.stringify([lamps, effects]))
+    for (const cell of obj.cells) {
+      assert(Math.abs(cell.x) + cell.w / 2 <= b.width / 2, board.id + ' light bar is too wide')
+      assert(Math.abs(cell.z) + cell.h / 2 <= b.depth / 2, board.id + ' light bar is too deep')
+    }
+    assert.equal(Boolean(obj.aura), Boolean(lamps.aura))
+    const key = obj.b.list.find((k) => k.code === 'KeyJ')!
+    for (const e of effects) {
+      const m: Moment = { t: 0, now: 0, width: b.width, hits: [], depth: 0, energy: 0 }
+      const all = () => obj.b.list.map((k) => valid(e.name, glow(e, k, m, tint)))
+      let peak = 0
+      const frames = new Set<string>()
+      for (let n = 0; n < 60; n++) {
+        m.t = n * 0.37
+        frames.add(obj.b.list.map((k) => JSON.stringify(glow(e, k, m, tint))).join())
+        peak = Math.max(peak, ...all())
+      }
+      assert.equal(frames.size > 1, ambient(e), board.id + ' ' + e.name)
+      // Typing always brings light, whether or not the effect shows any at rest.
+      Object.assign(key, { aim: 1, press: 1, motion: 1, turn: 3, heat: 1 })
+      Object.assign(m, { now: 60, depth: 1, energy: 1, hits: [{ x: key.x, z: key.z, at: 0, n: 3, key }] })
+      peak = Math.max(peak, ...all())
+      assert(peak > 0.5, board.id + ' ' + e.name + ' stays dark')
+      for (const p of [...obj.cells, ...(obj.aura?.points ?? []), ...(obj.wash?.points ?? [])])
+        valid(e.name, 'u' in p ? barGlow(e, p, m, tint) : glow(e, p, m, tint))
+      Object.assign(key, { aim: 0, press: 0, motion: 0, heat: 0 })
+      if (e.kind === 'reactive' && !e.under) {
+        Object.assign(m, { now: HIT_LIFE, depth: 0, energy: 0 })
+        assert(all().every((v) => v < 0.01), board.id + ' ' + e.name + ' does not fade')
+      }
+    }
+    dispose(obj.root)
+  }
+  assert.equal(looks.size, boards.length - 3)
+  console.log('Lighting tests passed for', looks.size, 'backlit keyboards')
 }
 {
   const groups = groupByBrand(catalog)

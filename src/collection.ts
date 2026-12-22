@@ -16,7 +16,7 @@ function add(id:string,brand:string,name:string,color:string,form:Form,width:num
  const low=!!extra.low
  const b:Model={id,brand,name,color,form,size,units,rows,widthMM:width,depthMM:depth,width:width/mm,depth:depth/mm,shell,alpha,mod,accent,ink,altInk:altInk||ink,
  tech:switchTypes[tech],profile:low?'low':'high',angle:low?4:6,deck:low?8.3:15.8,travel:low?3.1:3.9,
- capHeight:low?6.8:10.7,radius:4,offset:0,lights:1,banks:[id],link:reviews[id],...extra}
+ capHeight:low?6.8:10.7,radius:4,offset:0,banks:[id],link:reviews[id],...extra}
  if(id!=='sf')sounds[id]=[sw,feel,'#'+tint,'ComputerBase · '+name,b.link]
  models.push(b)
 }
@@ -27,34 +27,34 @@ function variant(name:string,feel:string,tint:string){
 const black='222429 292a2f 24252b 33353b f3f5fe'
 const white='dbdde1 f9f9fa f1f2f5 ffffff 444851'
 add('azoth','ASUS','ROG Azoth','Black','rog',325,136,'43474f 494c52 26282d 202328 f2f3fa',0,'ROG NX Red','Linear red','e7453b',{radius:5})
-add('woot','Wooting','80HE','Black','eighty',346,142,black,1,'Lekker V2 60','Linear magnetic','45a7dd',{lights:2,deck:16.4})
+add('woot','Wooting','80HE','Black','eighty',346,142,black,1,'Lekker V2 60','Linear magnetic','45a7dd',{deck:16.4})
 add('pop','Logitech','POP Keys','Daydream','compact',320,140,'b0a6de fbfaff e9ed75 bdf2e3 4e5265',0,'TTC Brown','Tactile brown','a5744a',{round:true,capHeight:8.9,profile:'round',radius:13,deck:13,angle:3,plate:'#507884'})
-add('k2','Keychron','K2 HE','Special Edition · Black','compact',320,127,'28282a 303033 1e1e22 ff9969 e6e7e9 382d2c',1,'Gateron Nebula','Dual-rail magnetic','c285d3',{lights:1,travel:3.8,deck:17.4})
+add('k2','Keychron','K2 HE','Special Edition · Black','compact',320,127,'28282a 303033 1e1e22 ff9969 e6e7e9 382d2c',1,'Gateron Nebula','Dual-rail magnetic','c285d3',{travel:3.8,deck:17.4})
 add('mk','Cooler Master','MK770','Macaron','mac',381,140,'a4d6cc ffe0ab c5ede4 f6abb7 66504f',0,'Kailh Box V2 Red','Linear red','ed6051',{knob:'#ed94ad',radius:7,plate:'#a2a2ab',base:'#bcaaca'})
 add('hh','HHKB','Professional HYBRID','Charcoal','hh',295,121,'36373a 3c3d41 34353a 414245 13141a',3,'Topre 45g','Tactile capacitive','85808f',{angle:5,offset:2,deck:15})
 add('q5','Keychron','Q5 Max','Carbon Black','wide',408,146,'202126 faf9f6 25344a 3bbeb6 2c3344 ffffff',0,'Gateron Jupiter Red','Linear red','e74d46',{knob:'#292c33',radius:3,deck:17.5,capHeight:11.7})
-add('apex','SteelSeries','Apex Pro','Black','full',437,139,black,1,'OmniPoint','Adjustable magnetic','c45e99',{lights:2,deck:11.4})
+add('apex','SteelSeries','Apex Pro','Black','full',437,139,black,1,'OmniPoint','Adjustable magnetic','c45e99',{deck:11.4})
 add('mx','Logitech','MX Mechanical Mini','Graphite','compact',314,132,'999a9c 626366 3c3c40 343437 ededee',0,'Kailh Choc V2 Brown','Low-profile brown','a97848',{low:true,radius:6,angle:3.3,plate:'#47484a'})
 add('akko','Akko','3068B Plus','Black & Gold','small',315,105,'24252a 36373b 202124 25262a f4c86c',0,'Jelly Purple','Tactile','b383cb',{angle:5,travel:4})
 variant('Jelly Pink','Linear','eb9bbb')
 add('dragon','Akko','MOD 007 V3 HE','Year of Dragon','spaced',333,141,'243640 16577d 1d304b 62d0db f7d594 286180',1,'Akko Astrolink','Magnetic','78b8cf',{knob:'#455360',plate:'#24313b',radius:3})
 variant('Astrolink · FR4','FR4 plate','4d9fbb')
-add('k70','Corsair','K70 RGB PRO','Black','full',444,166,black,0,'MX Speed Silver','Linear silver','a7adb7',{lights:2,offset:12,deck:11})
+add('k70','Corsair','K70 RGB PRO','Black','full',444,166,black,0,'MX Speed Silver','Linear silver','a7adb7',{offset:12,deck:11})
 variant('Speed Silver + O-ring','Damped','878b91')
-add('razer','Razer','Huntsman Mini','Black','mini',294,104,black,2,'Razer Purple','Clicky optical','ad5fda',{lights:2,travel:3.5,deck:12})
+add('razer','Razer','Huntsman Mini','Black','mini',294,104,black,2,'Razer Purple','Clicky optical','ad5fda',{travel:3.5,deck:12})
 add('g713','Logitech','G713','White Mist','tkl',370,156,white,0,'GX Brown','Tactile brown','9b673f',{offset:9,radius:9,base:'#b7bbec',plate:'#c6c9d4'})
-add('k65','Corsair','K65 PLUS Wireless','Midnight Grey','spaced',320,137,'242529 505563 313439 838994 f5f6fa',0,'MLX Red','Linear red','e94a43',{knob:'#b4b6bb',lights:2})
+add('k65','Corsair','K65 PLUS Wireless','Midnight Grey','spaced',320,137,'242529 505563 313439 838994 f5f6fa',0,'MLX Red','Linear red','e94a43',{knob:'#b4b6bb'})
 add('fal','ASUS','ROG Falchion RX Low Profile','White','small',306,110,white,2,'ROG RX LP Red','Low-profile linear optical','eb575b',{low:true,offset:3.6,deck:8.6,radius:3,plate:'#9d9da1',travel:2.8})
-add('w60','Wooting','60HE','Black','mini',302,116,black,1,'Lekker 60','Linear magnetic','46a2cb',{lights:2,angle:6,deck:14.7})
+add('w60','Wooting','60HE','Black','mini',302,116,black,1,'Lekker 60','Linear magnetic','46a2cb',{angle:6,deck:14.7})
 add('mon','MonsGeek','M1 V5','Black','spaced',333,144,'202226 303136 222326 333439 ffffff',0,'Akko V3 Piano Pro','Linear','424347',{knob:'#242628',angle:7,deck:17.2})
 add('sf','Ducky','One 3 SF','Yellow','small',335,109,'f6ba25 ffce3f ffc534 ffc030 312c23',0,'','','',{banks:['ducky'],link:'https://www.computerbase.de/artikel/tastaturen/ducky-one-3-sf-test.80641/',radius:3,travel:3.7,plate:'#ba7d1c'})
 add('cherry','CHERRY','KC 200 MX','White · Silver','full',430,122,white,0,'MX2A Silent Red','Silent red','ed898b',{deck:9,radius:2.6,angle:3.5,rows:6.25,plate:'#bfc2c5',travel:3.7})
-add('rv3','Razer','Huntsman V3 Pro','Black','full',442,140,black,2,'Analog Optical Gen 2','Analog optical','65b843',{knob:'#24262b',lights:2,deck:11.6})
+add('rv3','Razer','Huntsman V3 Pro','Black','full',442,140,black,2,'Analog Optical Gen 2','Analog optical','65b843',{knob:'#24262b',deck:11.6})
 add('g515','Logitech','G515 LIGHTSPEED TKL','Black','tkl',368,150,black,0,'GL LP Brown','Low-profile brown','956f4c',{offset:7,low:true,radius:3,angle:3,travel:3.2})
 add('glorious','Glorious','GMMK 3 PRO HE','65% · Rose','small',332,124,'ba6573 fefafa fbf6f6 fbf8f8 7a666c',0,'Glorious Ultralight','Linear mechanical','94bcb6',{knob:'#ad5968',plate:'#9e4e5a',radius:6})
 add('gpro','Logitech','PRO X TKL LIGHTSPEED','White','tkl',352,150,white,0,'GX Brown','Tactile brown','986643',{offset:8,plate:'#c7c8ca',radius:5})
-add('v5','CHERRY XTRFY','K5V2 Compact','Transparent White','small',326,112,'dedbdb ffffff fafafb f8f8f8 696e75',0,'MX2A Red','Linear red','ea6052',{lights:2,plate:'#becad9',radius:5})
-add('x60','Logitech','PRO X 60 LIGHTSPEED','Black','mini',290,103,black,2,'GX Optical Tactile','Tactile optical','865849',{lights:2,deck:12})
+add('v5','CHERRY XTRFY','K5V2 Compact','Transparent White','small',326,112,'dedbdb ffffff fafafb f8f8f8 696e75',0,'MX2A Red','Linear red','ea6052',{plate:'#becad9',radius:5})
+add('x60','Logitech','PRO X 60 LIGHTSPEED','Black','mini',290,103,black,2,'GX Optical Tactile','Tactile optical','865849',{deck:12})
 const fn=Array.from({length:12},(_,i)=>'F'+(i+1))
 const ctl:RowItem[]=[['ControlLeft',1.25],['MetaLeft',1.25],['AltLeft',1.25],['Space',6.25]]
 const arrows=['ArrowLeft','ArrowDown','ArrowRight']

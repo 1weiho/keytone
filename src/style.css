@@ -58,7 +58,9 @@ h1{font-size:clamp(29px,2.75vw,52px);font-weight:590;letter-spacing:-.059em;line
 .popover button svg:last-child{width:17px;height:17px;margin-left:auto}
 .popover button.selected{background:#ebeeee}
 .popover .desc{font-size:13px;padding:9px 12px;color:#656a6d;line-height:1.6;max-width:285px}
-#lights{left:50%;min-width:170px}
+#lights{left:50%;width:264px;max-height:calc(100dvh - 188px);overflow-y:auto;touch-action:pan-y}
+#lights button{padding:10px 12px}#lights .swatch{flex:none}#lights .desc{text-wrap:pretty}
+@media(orientation:landscape) and (max-height:540px){#lights{max-height:calc(100dvh - 86px)}}
 #toast,#tip{position:absolute;z-index:4;pointer-events:none;background:#25282b;color:white;border-radius:9px;font-size:13px;padding:8px 13px;white-space:nowrap;box-shadow:0 2px 8px #10111218;transform:translate(-50%,-100%)}
 #toast{max-width:calc(100% - 32px);width:max-content;white-space:normal;text-align:center;line-height:1.4;bottom:calc(clamp(34px,6.15vh,90px) + 89px);left:50%;opacity:0;transition:opacity .23s;transform:translateX(-50%)}
 #toast.show{opacity:1}

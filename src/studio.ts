@@ -3,8 +3,10 @@ import { layout, banks, boards } from './layout.ts'
 import { build, dispose } from './model.ts'
 import { software } from './software.ts'
 import { createHologram } from './hologram.ts'
+import { HIT_LIFE, ambient, barGlow, glow, lighting } from './lighting.ts'
+import type { Effect, Lighting, Moment, Tint } from './lighting.ts'
 import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.ts'
-import type { BuiltBoard, Key, Layout, Spec, Timer, Toast } from './types.ts'
+import type { BuiltBoard, Key, Layout, Spec, Timer, Toast, Zone } from './types.ts'
 
 interface StudioOptions {
   onSpec: (board: Spec, bank: string) => void
@@ -61,13 +63,15 @@ export function createStudio(
   const easeOff = matchMedia('(prefers-reduced-motion: reduce)').matches
   const hologram = createHologram({ instant: easeOff })
   scene.add(hologram.mesh)
-  // The first four are unset until the first select().
+  // The first five are unset until the first select().
   let obj!: BuiltBoard,
+    lamps!: Lighting,
     b!: Layout<Key>,
     byCode!: Map<string, Key>,
     bank!: string,
     full = false,
-    lights = boards.map((b, i) => b.lights ?? (i === 2 ? 2 : 1)),
+    // Position in the keyboard's list of effects, where 0 is off.
+    lights: number[] = boards.map((b) => (lighting[b.id].effects.length ? 1 : 0)),
     switches = boards.map((b) => b.banks[0])
   let w: number,
     h: number,
@@ -82,7 +86,11 @@ export function createStudio(
     raf = 0,
     tick = 0,
     dirty = true,
-    flashAt = -1000,
+    litAt = 0,
+    strokes = 0,
+    near = 1,
+    wokeAt = 0,
+    dozing: Timer | undefined,
     knobAngle = 0,
     caps = false
   const touches = new Map<number, Drag>(),
@@ -146,8 +154,91 @@ export function createStudio(
     aim()
     scene.updateMatrixWorld()
     if (renderer) renderer.render(scene, camera)
-    else fallback!.draw(obj, lights[b.idx], knobAngle, (c) => hologram.drawFlat(c, w, h, camera))
+    else fallback!.draw(obj, knobAngle, (c) => hologram.drawFlat(c, w, h, camera))
     dirty = false
+  }
+  const tint: Tint = { r: 1, g: 1, b: 1, v: 0 },
+    moment: Moment = { t: 0, now: 0, width: 1, hits: [], depth: 0, energy: 0 },
+    // Ambient effects run at about 30 frames per second, or 15 without WebGL.
+    pace = renderer ? 30 : 62,
+    idleAfter = 9000
+  const effect = (): Effect | undefined => lamps.effects[lights[b.idx] - 1]
+  const awake = (t: number) => !lamps.proximity || t - wokeAt < idleAfter
+  // Keyboards with a proximity sensor light up again when a hand returns.
+  function wake() {
+    if (!lamps?.proximity) return
+    const asleep = near < 1
+    wokeAt = performance.now()
+    clearTimeout(dozing)
+    dozing = setTimeout(update, idleAfter + 50)
+    if (asleep) update()
+  }
+  function fill(zone: Zone | undefined, e: Effect | undefined) {
+    zone?.points.forEach((p, i) => {
+      if (e) glow(e, p, moment, tint)
+      const v = e ? tint.v * near : 0
+      zone.colors.set([tint.r * v, tint.g * v, tint.b * v], i * 3)
+    })
+  }
+  function relight(t: number) {
+    const e = effect(),
+      dt = Math.min(0.1, (t - litAt) / 1000)
+    litAt = t
+    moment.now = t
+    moment.t = easeOff ? 1.7 : t / 1000
+    moment.width = b.width
+    moment.hits = moment.hits.filter((v) => t - v.at < HIT_LIFE || held.size)
+    moment.depth = b.list.reduce((v, k) => Math.max(v, k.wheel ? 0 : k.motion), 0)
+    moment.energy = Math.max(0, moment.energy - dt * 0.55)
+    const goal = Number(awake(t))
+    near = easeOff ? goal : clamp(near + Math.sign(goal - near) * dt * 2.4, 0, 1)
+    if (Math.abs(goal - near) < 0.02) near = goal
+    for (const k of b.list) {
+      const u = k.mat.uniforms,
+        hu = k.halo.material.uniforms
+      k.press = k.aim ? 1 : clamp(1 - (t - k.freed) / 420, 0, 1)
+      k.heat = Math.max(0, k.heat - dt * 0.07)
+      tint.v = 0
+      if (e && !k.wheel) glow(e, k, moment, tint)
+      if (lamps.capsKey && caps && k.code === 'CapsLock') tint.r = tint.g = tint.b = tint.v = 1
+      const v = tint.v * near
+      u.lit.value.setRGB(tint.r, tint.g, tint.b)
+      u.hovering.value = k === hov ? 1 : 0
+      u.pressure.value = Math.max(0, k.motion)
+      u.glow.value = Math.min(1, v * k.spill)
+      u.shine.value = v * lamps.shine * (lamps.dim?.includes(k.code) ? 0.6 : 1)
+      u.sheer.value = v * (lamps.sheer ?? 0)
+      hu.amount.value = u.glow.value * 0.89
+      hu.clr.value.copy(u.lit.value)
+      k.halo.visible = hu.amount.value > 0.001
+      if (k.wheel) k.wheel.rotation.y = knobAngle
+    }
+    for (const cell of obj.cells) {
+      if (e) barGlow(e, cell, moment, tint)
+      const v = e ? tint.v * near : 0,
+        off = shades.get(cell.off) ?? new T.Color(cell.off).convertLinearToSRGB()
+      shades.set(cell.off, off)
+      cell.mat.uniforms.base.value.setRGB(
+        off.r + (tint.r - off.r) * v,
+        off.g + (tint.g - off.g) * v,
+        off.b + (tint.b - off.b) * v,
+      )
+    }
+    fill(obj.aura, e)
+    fill(obj.wash, e)
+  }
+  const shades = new Map<string, T.Color>()
+  // Whether the light still changes without new input.
+  function glowing(t: number) {
+    if (near !== (awake(t) ? 1 : 0)) return true
+    const e = effect()
+    if (!e || !near) return false
+    return (
+      (!easeOff && ambient(e)) ||
+      t - strokeAt < HIT_LIFE + 50 ||
+      (e.bar === 'rhythm' && moment.energy > 0) ||
+      (e.kind === 'heatmap' && b.list.some((k) => k.heat > 0))
+    )
   }
   function frame(t: number) {
     raf = 0
@@ -162,7 +253,6 @@ export function createStudio(
       animate = dirty = true
     }
     if (b) {
-      const light = lights[b.idx]
       for (const k of b.list) {
         const age = t - k.hit
         const down = k.aim || age < 90
@@ -182,38 +272,16 @@ export function createStudio(
           animate = dirty = true
         }
         if (age < 90) animate = true
-        let v = light === 2 ? 0.79 : light === 3 ? 0.56 : 0
-        if (light === 1 && t - flashAt < 570) {
-          const time = t - flashAt - Math.hypot(k.x - lastX, k.z - lastZ) * 1.42
-          if (time > 0) v = Math.max(0, 1 - time / 290)
-          animate = dirty = true
-        }
-        if (k.aim || age < 320) {
-          v = light ? Math.max(v, k.aim ? 1 : Math.max(0, 1 - age / 320)) : 0
-          if (age < 340) animate = dirty = true
-        }
-        const u = k.mat.uniforms,
-          hu = k.halo.material.uniforms
-        if (light === 2)
-          u.lit.value
-            .setHSL(((k.x / b.width + 0.53) * 0.93 + 0.935) % 1, 0.95, 0.56, T.SRGBColorSpace)
-            .convertLinearToSRGB()
-        else
-          u.lit.value
-            .set(light === 3 ? '#d0e7ff' : b.idx === 2 ? '#53adff' : '#29f5d1')
-            .convertLinearToSRGB()
-        u.hovering.value = k === hov ? 1 : 0
-        u.pressure.value = Math.max(0, k.motion)
-        if (Math.abs(k.flash - v) > 0.001) dirty = true
-        k.flash = v
-        u.glow.value = v
-        hu.amount.value = v * 0.89
-        hu.clr.value.copy(u.lit.value)
-        k.halo.visible = v > 0.001
-        if (k.wheel) k.wheel.rotation.y = knobAngle
       }
     }
     if (hologram.step(t)) animate = dirty = true
+    if (b) {
+      if (glowing(t)) {
+        animate = true
+        if (t - litAt >= pace || t - strokeAt < HIT_LIFE) dirty = true
+      }
+      if (dirty) relight(t)
+    }
     if (dirty) render()
     if (animate) raf = requestAnimationFrame(frame)
   }
@@ -301,10 +369,15 @@ export function createStudio(
     if (banks['custom' + i]) next.banks.push('custom' + i)
     obj = build(next)
     b = obj.b
+    lamps = lighting[b.id]
+    moment.hits = []
+    moment.energy = 0
+    near = 1
+    wake()
     scene.add(obj.root)
     byCode = new Map(b.list.map((k) => [k.code, k]))
     specs()
-    flashAt = -1000
+    strokeAt = -Infinity
     reset(view < 0 ? 0 : view, true)
     if (!easeOff)
       transition = canvas.animate(
@@ -315,8 +388,7 @@ export function createStudio(
         { duration: 260, easing: 'ease-out' },
       )
   }
-  let lastX = 0,
-    lastZ = 0,
+  let strokeAt = -Infinity,
     transition: Animation | undefined
   const pending = new Set<Timer>()
   function later(fn: () => void, ms: number) {
@@ -342,11 +414,15 @@ export function createStudio(
     if (k.aim) return
     if (id !== 'test') project(k)
     k.aim = 1
-    k.hit = flashAt = performance.now()
+    k.hit = strokeAt = performance.now()
+    k.turn = ++strokes
+    k.heat = Math.min(1, k.heat + 0.24)
+    moment.energy = Math.min(1, moment.energy + 0.17)
+    moment.hits.push({ x: k.x, z: k.z, at: k.hit, n: k.turn, key: k })
+    if (moment.hits.length > 16) moment.hits.shift()
+    wake()
     k.motion = 0.19
     k.speed = 18
-    lastX = k.x
-    lastZ = k.z
     playNote(k, false)
     update()
   }
@@ -356,6 +432,7 @@ export function createStudio(
     held.delete(id)
     if ([...held.values()].includes(k)) return
     k.aim = 0
+    k.freed = strokeAt = performance.now()
     const remaining = 42 - (performance.now() - k.hit)
     if (remaining > 0)
       later(() => {
@@ -456,6 +533,7 @@ export function createStudio(
     canvas.style.cursor = k ? 'pointer' : 'grabbing'
   })
   listen(canvas, 'pointermove', (e) => {
+    wake()
     const id = e.pointerId,
       p = touches.get(id)
     if (!p) {
@@ -517,7 +595,10 @@ export function createStudio(
       mute()
       toast(getVolume() ? 'Sound on' : 'Muted')
     }
-    if (tap && p.k?.code === 'Light') setLight((lights[b.idx] + 1) % 4)
+    if (tap && p.k?.code === 'Light') {
+      setLight((lights[b.idx] + 1) % (lamps.effects.length + 1))
+      toast('Backlight: ' + (effect()?.name ?? 'Off'), 900)
+    }
   }
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
     listen(canvas, ev, end)
@@ -573,7 +654,12 @@ export function createStudio(
       press(key, e.code)
     } else if (e.code === 'Backspace') project(key)
   })
-  listen(window, 'keyup', (e) => release(e.code))
+  listen(window, 'keyup', (e) => {
+    // macOS reports turning Caps Lock off as a key release.
+    if (e.code === 'CapsLock') caps = e.getModifierState('CapsLock')
+    release(e.code)
+    if (e.code === 'CapsLock') update()
+  })
   listen(window, 'blur', () => {
     clearKeys()
     touches.clear()
@@ -582,10 +668,12 @@ export function createStudio(
   function setLight(i: number) {
     lights[b.idx] = i
     onLight(i)
-    if (i === 1) {
-      lastX = lastZ = 0
-      flashAt = performance.now()
+    // Preview effects that otherwise wait for a keystroke.
+    if (effect()?.kind === 'reactive') {
+      strokeAt = performance.now()
+      moment.hits.push({ x: 0, z: 0, at: strokeAt, n: ++strokes })
     }
+    wake()
     update()
   }
 
@@ -608,6 +696,7 @@ export function createStudio(
     controller.abort()
     demos.forEach(clearTimeout)
     pending.forEach(clearTimeout)
+    clearTimeout(dozing)
     cancelAnimationFrame(raf)
     transition?.cancel()
     if (obj) dispose(obj.root)
