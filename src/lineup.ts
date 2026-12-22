@@ -2,6 +2,8 @@ import {
   arc, blend, dots, dragon, duckyMark, eye, fill, inside, layers, notches, outline, palm, polygon, ridges, rings,
   spun, symbol, symbols, text,
 } from './art.ts'
+import { engrave as alto } from './alto.ts'
+import { engrave as magic } from './magic.ts'
 import type {
   AddRow, Art, Bank, KeyDef, Layout, LegendStyle, Look, Model, RowItem, Strip, SwitchType, Trim,
 } from './types.ts'
@@ -139,7 +141,8 @@ interface Entry {
   tech: SwitchType
   // Name, feel and color of the recorded switch.
   sw: [name: string, feel: string, color: string]
-  review: string
+  // Path of the ComputerBase review, or the credit and address of another recording.
+  review: string | [credit: string, link: string]
   look: Look
   extra?: Partial<Model>
 }
@@ -149,7 +152,8 @@ function add(entry: Entry, plan: Plan) {
   // Model units shrink a little on boards whose switches sit closer than usual.
   const mm = Math.min(1, body[0] / (grid[0] * 19 + 5))
   const low = Boolean(extra?.low)
-  const link = review(entry.review)
+  const [credit, link] =
+    typeof entry.review === 'string' ? ['ComputerBase · ' + entry.name, review(entry.review)] : entry.review
   lineup.push({
     id,
     brand: entry.brand,
@@ -182,7 +186,7 @@ function add(entry: Entry, plan: Plan) {
     look,
     ...extra,
   })
-  recordings[id] = [sw[0], sw[1], '#' + sw[2], 'ComputerBase · ' + entry.name, link]
+  recordings[id] = [sw[0], sw[1], '#' + sw[2], credit, link]
   plans[id] = plan
 }
 
@@ -1448,6 +1452,87 @@ add(
     },
     parts({ add, right, front }) {
       add(right(25), front(1.9), 38, 2.7, '#252628', { lift: 0.1, kind: 'decal', draw: text('MONSGEEK', '#6b6880', { size: 0.95, stretch: 1.4, weight: 800 }) })
+    },
+  },
+)
+
+add(
+  {
+    id: 'k98m', brand: 'Logitech', name: 'Alto Keys K98M', color: 'Lilac', size: '98%',
+    body: [401, 147], grid: [19.5, 6.47], offset: 3.3,
+    palette: 'e3e5ee 7f8cc9 7f8cc9 c9cacd ffffff',
+    tech: 'Mechanical', sw: ['Marble', 'Linear', 'd9dbe6'],
+    review: ['GIGAZINE · Alto Keys K98M', 'https://www.youtube.com/watch?v=k_BzQQ0TUq4'],
+    look: {
+      legend: { place: 'top' }, stem: '#eceef5', housing: '#dfe3f0', rim: 4, printed: true, port: 0.154,
+      openings: [[-0.16, -0.18, 19.66, 6.36], [13.12, 5, 16.4, 6.6]],
+    },
+    extra: {
+      deck: 15.6, angle: 3.6, travel: 4, radius: 15, base: '#8a95d3', plate: '#d5dbea',
+      link: 'https://www.logitech.com/zh-tw/shop/p/alto-keys-k98m.920-013580',
+    },
+  },
+  {
+    keys(row) {
+      functions(row, 0, [1.67, 6.33, 11])
+      row(15.5, 0, ['Delete', 'End', 'PageUp', 'PageDown'])
+      block(row, 0, 1.23, 'Backquote', [['ShiftRight', 1.75]])
+      row(0, 5.23, [...left, 'AltRight', 'Fn', 'ControlRight'])
+      row(14.26, 4.47, ['ArrowUp'])
+      row(13.26, 5.47, arrows)
+      numpad(row, 15.5, 1.23, true)
+    },
+    tint: alto,
+    parts({ add, left, right, back, front, col, line }) {
+      // Screws show through the clear top cover, five along the back and four along the front.
+      const screw = (x: number, z: number) => {
+        add(x, z, 4.8, 4.8, '#7f86b4', { r: 2.4, lift: 0.14 })
+        add(x, z, 2, 2, '#c6cae0', { r: 1, lift: 0.1, rise: 0.12 })
+      }
+      for (const x of [left(26), left(113), 0, right(113), right(26)]) screw(x, back(7.8))
+      for (const x of [left(26), left(113), 0, right(26)]) screw(x, front(6.2))
+      add(col(15.25), line(1.12), 2.4, 2.4, '#35e06a', { r: 1.2, lift: 0.2, rise: -4 })
+    },
+  },
+)
+
+add(
+  {
+    id: 'magic', brand: 'Apple', name: 'Magic Keyboard', color: 'White · Touch ID', size: '75%',
+    body: [278.9, 114.9], grid: [14.5, 5.844],
+    palette: 'c4c5c7 f5f6f9 f5f6f9 f5f6f9 85868c',
+    tech: 'Scissor', sw: ['Scissor', 'Quiet tactile', 'c3c6cd'],
+    // Four of the sixteen samples come from https://freesound.org/people/MinecraftM153/sounds/634107/.
+    // Both recordings are in the public domain (CC0).
+    review: ['Freesound · Magic Keyboard', 'https://freesound.org/people/muffinrealsound/sounds/521678/'],
+    look: {
+      legend: { place: 'center' }, cap: 'island', stand: 1.1, rim: 2.6, openings: 'keys', wedge: true, port: 0,
+    },
+    extra: {
+      low: true, deck: 0.8, angle: 3.4, travel: 1, capHeight: 2.7, radius: 9, plate: '#38393c',
+      link: 'https://support.apple.com/en-us/121954',
+    },
+  },
+  {
+    keys(row) {
+      // Rows sit 18.5 mm apart, a little closer than the columns.
+      const h = 0.974
+      const keys = (x: number, n: number, items: RowItem[]) =>
+        row(x, n * h, items.map((item) => (typeof item === 'string' ? [item, 1, h] : [item[0], item[1], h])))
+      keys(0, 0, [['Escape', 1.5], ...F, 'TouchID'])
+      keys(0, 1, ['Backquote', ...digits, 'Minus', 'Equal', ['Backspace', 1.5]])
+      keys(0, 2, [['Tab', 1.5], ...letters('QWERTYUIOP'), 'BracketLeft', 'BracketRight', 'Backslash'])
+      keys(0, 3, [['CapsLock', 1.75], ...letters('ASDFGHJKL'), 'Semicolon', 'Quote', ['Enter', 1.75]])
+      keys(0, 4, [['ShiftLeft', 2.25], ...letters('ZXCVBNM'), 'Comma', 'Period', 'Slash', ['ShiftRight', 2.25]])
+      keys(0, 5, ['Fn', 'ControlLeft', 'AltLeft', ['MetaLeft', 1.25], ['Space', 5], ['MetaRight', 1.25], 'AltRight', 'ArrowLeft'])
+      row(12.5, 5 * h + 0.054, [['ArrowUp', 1, 0.433]])
+      row(12.5, 5 * h + 0.487, [['ArrowDown', 1, 0.433]])
+      keys(13.5, 5, ['ArrowRight'])
+    },
+    tint(k) {
+      const corners: Record<string, KeyDef['bend']> = { TouchID: 0, ArrowRight: 1, Fn: 2, Escape: 3 }
+      k.bend = corners[k.code]
+      magic(k)
     },
   },
 )

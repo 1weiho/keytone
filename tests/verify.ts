@@ -86,7 +86,7 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
     assert(note.length < 110, board.id + ' note is too long')
     assert.equal(new Set(effects.map((e) => e.name)).size, effects.length)
     // Boards without LEDs stay dark. No two others share a look.
-    assert.equal(effects.length === 0, ['pop', 'hh', 'cherry'].includes(board.id))
+    assert.equal(effects.length === 0, ['pop', 'hh', 'cherry', 'magic'].includes(board.id))
     if (effects.length) looks.add(JSON.stringify([lamps, effects]))
     for (const cell of obj.cells) {
       assert(Math.abs(cell.x) + cell.w / 2 <= b.width / 2, board.id + ' light bar is too wide')
@@ -120,7 +120,7 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
     }
     dispose(obj.root)
   }
-  assert.equal(looks.size, boards.length - 3)
+  assert.equal(looks.size, boards.length - 4)
   console.log('Lighting tests passed for', looks.size, 'backlit keyboards')
 }
 {

@@ -38,9 +38,12 @@ export function capForm(k: KeyDef, b: Layout) {
       return { ...form, R: 2.9, top: 1.7, dish: bar ? 0 : 0.3, steps: 1 }
     case 'soft':
       return { ...form, R: 4.4, top: 1.5, dish: bar ? -0.2 : 0.55 }
+    case 'island':
+      // Half-height arrow keys share one cutout, with a thin line between them.
+      return { ...form, w: form.w - 1.85, h: form.h + (k.h < 0.5 ? 0.2 : -1.85), R: 1.9, top: 0.42, dish: 0 }
   }
 }
 
 // Distance from the deck up to the bottom of a resting cap.
 export const stemHeight = (b: Layout) =>
-  (b.idx === 2 || b.profile === 'high' ? 4.45 : 3.7) + (b.look?.lift ?? 0)
+  b.look?.stand ?? (b.idx === 2 || b.profile === 'high' ? 4.45 : 3.7) + (b.look?.lift ?? 0)

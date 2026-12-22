@@ -46,6 +46,45 @@ export const symbol =
     c.restore()
   }
 
+interface Stroke {
+  scale?: number
+  width?: number
+  // Quarter turns clockwise.
+  turn?: number
+  fill?: boolean
+  color?: string
+}
+interface Word {
+  weight?: number
+  align?: CanvasTextAlign
+  color?: string
+}
+// Text and SVG paths on a keycap, placed in canvas pixels from its center.
+export function pen(c: CanvasRenderingContext2D, W: number, H: number, ink: string) {
+  c.translate(W / 2, H / 2)
+  c.lineCap = c.lineJoin = 'round'
+  return {
+    write(value: string, x: number, y: number, size: number, { weight = 400, align = 'center', color = ink }: Word = {}) {
+      c.font = weight + ' ' + size + 'px Inter, "PingFang TC", "Microsoft JhengHei", sans-serif'
+      c.textAlign = align
+      c.textBaseline = 'middle'
+      c.fillStyle = color
+      c.fillText(value, x, y + size * 0.035)
+    },
+    path(d: string, x: number, y: number, { scale = 1, width = 3.2, turn = 0, fill, color = ink }: Stroke = {}) {
+      c.save()
+      c.translate(x, y)
+      c.rotate((turn * Math.PI) / 2)
+      c.scale(scale, scale)
+      c.lineWidth = width / scale
+      c.fillStyle = c.strokeStyle = color
+      if (fill) c.fill(new Path2D(d))
+      else c.stroke(new Path2D(d))
+      c.restore()
+    },
+  }
+}
+
 // Several icons in a row, separated by thin lines.
 export const symbols =
   (names: string[], ink: string, size = 0.5, line = ''): Art =>

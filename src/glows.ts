@@ -408,6 +408,16 @@ export const glows: Record<string, Lighting> = {
     ],
     note: 'Bold legends light evenly, with a clear blue glow on the deck. The display is separate.',
   },
+  k98m: {
+    shine: 1, spill: 0.9, led: -1, shell: 0.34,
+    effects: [solid('Static white', white, 0.95)],
+    note: 'White only. The clear cover picks up the light, and the darker second legends stay unlit.',
+  },
+  magic: {
+    shine: 0, spill: 0, led: 0,
+    effects: [],
+    note: 'The Magic Keyboard has no backlight. The only LED sits below the Caps Lock legend.',
+  },
   mod007b: {
     shine: 0, spill: 0.6, led: 1,
     effects: [

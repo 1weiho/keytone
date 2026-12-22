@@ -2,7 +2,7 @@ import type {AddRow,Bank,Form,KeyDef,Model,RowItem,SwitchType} from './types.ts'
 import {reviews} from './sources.ts'
 import {finishPlan,lineup,plans,recordings} from './lineup.ts'
 export const models:Model[]=[],sounds:Record<string,Bank>={}
-export const switchTypes:SwitchType[]=['Mechanical','Magnetic','Optical','Inductive','Capacitive']
+export const switchTypes:SwitchType[]=['Mechanical','Magnetic','Optical','Inductive','Capacitive','Scissor']
 const dimensions:Record<Exclude<Form,'custom'>,[size:string,units:number,rows:number]>={
  mini:['60%',15,5],hh:['60%',15,5],small:['65%',16,5],compact:['75%',16,6],
  spaced:['75%',16.25,6.44],rog:['75%',16.25,6.32],eighty:['80%',17.6,6.42],
