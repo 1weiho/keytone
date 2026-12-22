@@ -3,6 +3,7 @@ import { boards, banks, layout } from './layout.ts'
 import { brands, catalog, groupByBrand, search, type Entry } from './catalog.ts'
 import { switchTypes } from './collection.ts'
 import { start, getVolume, mute, preload, sample } from './sound.ts'
+import { track } from './analytics.ts'
 import { Icon, IconButton, closeOnBackdrop, isMac } from './ui.tsx'
 import type { SwitchType, Timer } from './types.ts'
 
@@ -93,6 +94,7 @@ function usePreview() {
     const board = layout(index)
     const bank = board.banks[0]
     setPreview({ index, status: 'listening' })
+    track('sound_previewed', { keyboard: board.id })
     try {
       await preload(bank)
       for (const code of ['KeyT', 'KeyY', 'KeyP', 'KeyE', 'Space']) {

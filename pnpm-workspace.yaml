@@ -1,0 +1,3 @@
+# core-js comes with posthog-js. Its install script only prints a message, and an undecided script fails the install.
+allowBuilds:
+  core-js: false
