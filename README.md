@@ -1,4 +1,4 @@
-# Key Studio
+# Keytone
 
 Keytone is a 3D keyboard playground for the browser. Pick from 29 keyboards, type or click to hear them, and compare 33 sound banks. Built with Vite, React, TypeScript, Three.js, and Web Audio.
 
