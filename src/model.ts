@@ -1,22 +1,24 @@
-import {trim,drawTrim} from './trim.js'
+import {trim,drawTrim} from './trim.ts'
 import * as T from 'three'
-import {legend} from './legends.js'
+import {legend} from './legends.ts'
+import type {BuiltBoard,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,PaintMaterial,PaintUniforms} from './types.ts'
+// Height, inset, corner radius, ambient light and dish depth of one loft section.
+type Ring=[h:number,i:number,r:number,a:number,depth?:number]
 const {PI,sin,cos}=Math
-const V=(x,y,z)=>new T.Vector3(x,y,z)
-function col(hex){return new T.Color(hex).convertLinearToSRGB()}
-function mesh(parent,geo,mat,x=0,y=0,z=0){
+function col(hex:string){return new T.Color(hex).convertLinearToSRGB()}
+function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.Object3D,geo:G,mat:M,x=0,y=0,z=0){
  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m
 }
 // Rounded loft. Rings define the wall taper and both rolled edges. The upper
 // surface is sampled as a grid of concentric, dished rounded rectangles.
-function loft(w,d,rings,dish=0,tilt=0,cyl=false,steps=5){
- const verts=[],uv=[],indices=[],ao=[]
+function loft(w:number,d:number,rings:Ring[],dish=0,tilt=0,cyl=false,steps=5){
+ const verts:number[]=[],uv:number[]=[],indices:number[]=[],ao:number[]=[]
  let count=0
  rings.forEach(([h,i,r,a,depth=0],row)=>{
   const X=w/2-i,Z=d/2-i
   const n=steps>=5?7:1
   r=Math.min(X,Z,r)
-  const append=(x,z)=>{
+  const append=(x:number,z:number)=>{
    const nx=x/Math.min(9.4,w*.5),nz=z/Math.min(9.4,d*.5)
    const sag=dish*((w>d*1.15)?nz*nz:cyl?Math.pow(x/(w*.405),2):.52*Math.min(1,nx*nx)+.62*Math.min(1,nz*nz))
    verts.push(x,h+sag*depth+z*tilt,z)
@@ -102,26 +104,26 @@ const paintFragment=`
  color+=(hash(gl_FragCoord.xy)-.5)*(.018+.022*metal);
  gl_FragColor=vec4(color,1.);
  }`
-function paint(color,metal=0,canvas=null){
+function paint(color:string,metal=0,canvas:HTMLCanvasElement|null=null){
  const label=canvas?new T.CanvasTexture(canvas):null
  if(label){label.anisotropy=6;label.minFilter=T.LinearMipmapLinearFilter;label.magFilter=T.LinearFilter}
- const props={base:col(color),lit:col('#32e7cf'),metal,mark:label?1:0,label,glow:0,hovering:0,pressure:0}
- return new T.ShaderMaterial({uniforms:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{value:v}])),vertexShader:paintVertex,fragmentShader:paintFragment})
+ const uniforms:PaintUniforms={base:{value:col(color)},lit:{value:col('#32e7cf')},metal:{value:metal},mark:{value:label?1:0},label:{value:label},glow:{value:0},hovering:{value:0},pressure:{value:0}}
+ return new T.ShaderMaterial({uniforms,vertexShader:paintVertex,fragmentShader:paintFragment}) as PaintMaterial
 }
-function housing(parent,w,d,h,r,b,color,met,x,y,z){
+function housing(parent:T.Object3D,w:number,d:number,h:number,r:number,b:number,color:string,met:number,x:number,y:number,z:number){
  return mesh(parent,loft(w,d,[[0,b,r-b,.72],[b*.22,b*.28,r-.25*b,.86],[b,0,r,.96],[h-b,0,r,1],[h-b*.28,b*.24,r-.25*b,1],[h,b,r-b,1],[h,b+.13,r-b-.1,1]],0,0,false,9),paint(color,met),x,y,z)
 }
-function solid(p,w,h,d,clr,x,y,z){
+function solid(p:T.Object3D,w:number,h:number,d:number,clr:string,x:number,y:number,z:number){
  const g=new T.BoxGeometry(w,h,d)
  g.setAttribute('ambient',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1))
  return mesh(p,g,paint(clr),x,y,z)
 }
-function cylinder(p,rt,rb,h,clr,x,y,z,met=0,count=72){
+function cylinder(p:T.Object3D,rt:number,rb:number,h:number,clr:string,x:number,y:number,z:number,met=0,count=72){
  const g=new T.CylinderGeometry(rt,rb,h,count)
  g.setAttribute('ambient',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1))
  return mesh(p,g,paint(clr,met),x,y,z)
 }
-function floorShadow(parent,b){
+function floorShadow(parent:T.Object3D,b:Layout){
  const w=b.width,d=b.depth
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)}},
  vertexShader:`varying vec2 point;void main(){point=position.xy*vec2(1.,-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -138,14 +140,14 @@ function floorShadow(parent,b){
  const shadow=mesh(parent,new T.PlaneGeometry(w+210,d+200),mat)
  shadow.rotation.x=-PI/2;shadow.renderOrder=-1
 }
-function cap(k,b,cache){
+function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
  const d=(b.idx===2||b.profile==='high')&&!(k.code==='Knob'&&b.knob),n=b.idx===0,bar=k.code==='Space'
  const H=b.capHeight+(d?[1.25,1.25,.35,0,.4,.85][k.row]:0)
  const w=k.w*19-(d?1.1:n?.95:1.05),h=k.h*19-(d?1.1:n?.95:1.05)
  const R=k.corner|| (d?1.62:n?3.95:2.9), top=d?2.37:n?.82:1.28
  const tilt=d?[.125,.125,.047,-.035,-.105,-.118][k.row]:0
  const dish=bar?-.29:d?.79:n?.55:.47
- const rs=[[0,.37,R-.28,.4],[.16,.12,R-.12,.43],[.42,0,R,.53],[1,.04,R,.655],
+ const rs:Ring[]=[[0,.37,R-.28,.4],[.16,.12,R-.12,.43],[.42,0,R,.53],[1,.04,R,.655],
  [H-1.55,top-.38,R-.2,.82,.3],[H-.73,top-.17,R-.2,.91,.7],[H-.36,top-.1,R-.22,.96,.9],
  [H-.16,top+.02,R-.25,.98,1],[H-.04,top+.19,R-.37,1,1],[H,top+.39,R-.54,1,1]]
  const inner=top+.39
@@ -154,13 +156,14 @@ function cap(k,b,cache){
  if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,d&&!bar)
  return cache[hash]
 }
-function halo(parent,k,y){
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{clr:{value:col('#27ffd7')},amount:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 v;uniform float amount;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));gl_FragColor=vec4(clr,t*amount);}`})
+function halo(parent:T.Object3D,k:KeyDef,y:number){
+ const uniforms:HaloUniforms={clr:{value:col('#27ffd7')},amount:{value:0}}
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms,vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 v;uniform float amount;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));gl_FragColor=vec4(clr,t*amount);}`}) as HaloMaterial
  const m=mesh(parent,new T.PlaneGeometry(19*k.w+5,19*k.h+5),mat,k.x,y,k.z)
  m.rotation.x=-PI/2;return m
 }
-function dial(p,tint){
+function dial(p:T.Object3D,tint?:string){
  const wheel=new T.Group();p.add(wheel)
  cylinder(wheel,6.5,6.3,.5,tint||'#9f3120',0,.25,0,.37)
  cylinder(wheel,6.45,6.45,10.2,tint||'#ff502e',0,5.5,0,.29)
@@ -175,8 +178,8 @@ function dial(p,tint){
  housing(wheel,.51,8.85,.13,.24,.04,tint?'#eeeeee':'#ffbf94',.16,.31,11.47,0)
  return wheel
 }
-export function build(b){
- const root=new T.Group(),board=new T.Group(),cache={}
+export function build(b:Layout):BuiltBoard{
+ const root=new T.Group(),board=new T.Group(),cache:Record<string,T.BufferGeometry>={}
  const {idx,width:w,depth:d,deck:Y}=b,n=idx===0,duck=idx===2
  floorShadow(root,b);root.add(board)
  board.rotation.x=b.angle*PI/180;board.position.y=d/2*sin(board.rotation.x)+1.2
@@ -218,30 +221,39 @@ export function build(b){
   solid(board,5,2.6,2.3,idx===1?'#f88629':'#a3a6a9',x-1.8,Y*.64,-d/2-.6)
  }
  for(const k of b.list){
-  k.node=new T.Group();board.add(k.node);k.rest=y+(duck||b.profile==='high'?4.45:3.7)
-  k.node.position.set(k.x,k.rest,k.z)
-  k.motion=0;k.aim=0;k.flash=0;k.speed=0;k.over=0
+  const node=new T.Group(),rest=y+(duck||b.profile==='high'?4.45:3.7)
+  board.add(node);node.position.set(k.x,rest,k.z)
   const knob=k.code==='Knob'
-  const post=solid(board,13,3.2,13,duck?'#343740':idx===1?'#423f40':'#a8aaae',k.x,y+1.87,k.z)
+  solid(board,13,3.2,13,duck?'#343740':idx===1?'#423f40':'#a8aaae',k.x,y+1.87,k.z)
   if(!knob){
    solid(board,10,3.5,10,duck?'#c48483':idx===1?'#a63330':'#dbdad8',k.x,y+2.4,k.z)
    if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,n?'#dddde1':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
   }
-  k.halo=halo(board,k,y+.69)
-  k.art=legend(k,idx);k.mat=paint(k.color,0,k.art)
-  k.body=mesh(k.node,cap(k,b,cache),k.mat)
+  const glow=halo(board,k,y+.69)
+  const art=legend(k,idx),mat=paint(k.color,0,art)
+  const body=mesh(node,cap(k,b,cache),mat)
+  let wheel:T.Group|undefined
   if(knob){
-   k.wheel=dial(k.node,b.knob);k.wheel.position.y=b.capHeight-.09
-   if(b.knob){k.wheel.scale.set(1.25,.3,1.25)}
+   wheel=dial(node,b.knob);wheel.position.y=b.capHeight-.09
+   if(b.knob){wheel.scale.set(1.25,.3,1.25)}
   }
   if(['KeyF','KeyJ'].includes(k.code)||(idx<2&&k.code==='ArrowUp')){
-   housing(k.node,5.2,.87,.35,.4,.13,idx>2?k.color:n?'#e2e1e1':duck?'#3f4b5e':'#747780',0,0,b.capHeight+(duck||b.profile==='high'?-.18:.08),duck||b.profile==='high'?4.65:5.65)
+   housing(node,5.2,.87,.35,.4,.13,idx>2?k.color:n?'#e2e1e1':duck?'#3f4b5e':'#747780',0,0,b.capHeight+(duck||b.profile==='high'?-.18:.08),duck||b.profile==='high'?4.65:5.65)
   }
-  k.pick=mesh(k.node,new T.BoxGeometry(k.w*19-.65,b.capHeight+(knob?(b.knob?3.4:11):0),k.h*19-.65),new T.MeshBasicMaterial(),0,(b.capHeight+(knob?(b.knob?3.4:11):0))/2,0)
-  k.pick.visible=false;k.pick.userData.key=k
+  const pick=mesh(node,new T.BoxGeometry(k.w*19-.65,b.capHeight+(knob?(b.knob?3.4:11):0),k.h*19-.65),new T.MeshBasicMaterial(),0,(b.capHeight+(knob?(b.knob?3.4:11):0))/2,0)
+  pick.visible=false
+  const key:Key=Object.assign(k,{node,body,halo:glow,pick,wheel,art,mat,rest,motion:0,speed:0,aim:0,flash:0,hit:-Infinity})
+  pick.userData.key=key
  }
- return {root,board,b}
+ // Every key in the list has its meshes now.
+ return {root,board,b:b as Layout<Key>}
 }
-export function dispose(root){
- root.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material){m.material.uniforms?.label?.value?.dispose();m.material.dispose()}})
+export function dispose(root:T.Object3D){
+ root.traverse(m=>{
+  if(!(m instanceof T.Mesh))return
+  const {geometry,material}=m as T.Mesh<T.BufferGeometry,T.Material>
+  geometry.dispose()
+  if(material instanceof T.ShaderMaterial)material.uniforms.label?.value?.dispose()
+  material.dispose()
+ })
 }

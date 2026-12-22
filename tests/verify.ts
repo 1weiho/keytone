@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { layout, boards, banks } from '../src/layout.js'
-import { sliceRecording } from '../src/sampler.js'
-import { build, dispose } from '../src/model.js'
-import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.js'
+import { layout, boards, banks } from '../src/layout.ts'
+import { sliceRecording } from '../src/sampler.ts'
+import { build, dispose } from '../src/model.ts'
+import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
+import type { Key } from '../src/types.ts'
 import * as T from 'three'
 // Geometry and hit tests need a texture surface but do not sample its pixels.
-global.document = {
+globalThis.document = {
   createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }),
-}
+} as unknown as Document
 for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   const total = b.list.length,
     obj = build(b)
@@ -30,7 +31,7 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   for (const code of ['Enter', 'Space', 'Escape', 'Backspace', 'KeyA', 'KeyZ'])
     assert(codes.has(code))
   obj.root.updateMatrixWorld()
-  const colliders = b.list.map((k) => k.pick)
+  const colliders = obj.b.list.map((k) => k.pick)
   const camera = new T.PerspectiveCamera(19, 1.5, 2, 4000),
     ray = new T.Raycaster()
   for (const pitch of [56, 90]) {
@@ -45,15 +46,15 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
     )
     camera.lookAt(0, y, 0)
     camera.updateMatrixWorld()
-    for (const k of b.list) {
+    for (const k of obj.b.list) {
       assert(Math.abs(k.x) + 9.5 * k.w <= b.width / 2)
       assert(Math.abs(k.z) + 9.5 * k.h <= b.depth / 2)
       for (const v of k.body.geometry.attributes.position.array) assert(Number.isFinite(v))
       const point = k.node
         .localToWorld(new T.Vector3(0, b.capHeight + (k.wheel ? (b.knob ? 3.4 : 11) : 0), 0))
         .project(camera)
-      ray.setFromCamera(point, camera)
-      const touched = ray.intersectObjects(colliders, false)[0]?.object.userData.key
+      ray.setFromCamera(new T.Vector2(point.x, point.y), camera)
+      const touched: Key | undefined = ray.intersectObjects(colliders, false)[0]?.object.userData.key
       assert.equal(
         touched?.code,
         k.code,
@@ -67,7 +68,8 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
 {
   const keys = new Map(layout(0).list.map((k) => [k.code, k]))
   const screen = createTranscript()
-  const type = (codes, options) => codes.forEach((code) => screen.strike(keys.get(code), options))
+  const type = (codes: string[], options?: { shift?: boolean; caps?: boolean }) =>
+    codes.forEach((code) => screen.strike(keys.get(code)!, options))
   const text = () => screen.rows.map((row) => row.map((v) => v.text).join(''))
   type(['KeyH'], { shift: true })
   type(['KeyI', 'Space', 'Digit1', 'ShiftLeft', 'Knob'])
@@ -104,7 +106,7 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       holo.place({ board, y: 0, yaw, elevation, share: 0.54 })
-      const at = (x, y) =>
+      const at = (x: number, y: number) =>
         new T.Vector3(x, y, 0).applyMatrix4(holo.mesh.matrixWorld).project(camera)
       assert(at(-WIDTH / 2, 0).x < at(WIDTH / 2, 0).x)
       assert(at(0, 0).y < at(0, HEIGHT).y)

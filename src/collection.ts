@@ -1,26 +1,27 @@
-import {reviews} from './sources.js'
-export const models=[],sounds={}
-export const switchTypes=['Mechanical','Magnetic','Optical','Capacitive']
-const dimensions={
+import type {AddRow,Bank,Form,KeyDef,Model,RowItem,SwitchType} from './types.ts'
+import {reviews} from './sources.ts'
+export const models:Model[]=[],sounds:Record<string,Bank>={}
+export const switchTypes:SwitchType[]=['Mechanical','Magnetic','Optical','Capacitive']
+const dimensions:Record<Form,[size:string,units:number,rows:number]>={
  mini:['60%',15,5],hh:['60%',15,5],small:['65%',16,5],compact:['75%',16,6],
  spaced:['75%',16.25,6.44],rog:['75%',16.25,6.32],eighty:['80%',17.6,6.42],
  tkl:['TKL',18.5,6.5],full:['100%',23,6.5],wide:['96%',20.75,6.45],mac:['96%',19.4,6.18]
 }
 // Color order is enclosure, alphas, modifiers, accent caps, ink, accent ink.
-function add(id,brand,name,color,form,width,depth,palette,tech,sw,feel,tint,extra={}){
+function add(id:string,brand:string,name:string,color:string,form:Form,width:number,depth:number,palette:string,tech:number,sw:string,feel:string,tint:string,extra:Partial<Model>={}){
  const [size,units,rows]=dimensions[form]
  const [shell,alpha,mod,accent,ink,altInk]=palette.split(' ').map(s=>'#'+s)
  // Convert physical dimensions to model units on boards with tighter switch spacing.
  const mm=Math.min(1,width/(units*19+5))
  const low=!!extra.low
- const b={id,brand,name,color,form,size,units,rows,widthMM:width,depthMM:depth,width:width/mm,depth:depth/mm,shell,alpha,mod,accent,ink,altInk:altInk||ink,
+ const b:Model={id,brand,name,color,form,size,units,rows,widthMM:width,depthMM:depth,width:width/mm,depth:depth/mm,shell,alpha,mod,accent,ink,altInk:altInk||ink,
  tech:switchTypes[tech],profile:low?'low':'high',angle:low?4:6,deck:low?8.3:15.8,travel:low?3.1:3.9,
  capHeight:low?6.8:10.7,radius:4,offset:0,lights:1,banks:[id],link:reviews[id],...extra}
  if(id!=='sf')sounds[id]=[sw,feel,'#'+tint,'ComputerBase · '+name,b.link]
  models.push(b)
 }
-function variant(name,feel,tint){
- const b=models.at(-1),id=b.id+'1';b.banks.push(id)
+function variant(name:string,feel:string,tint:string){
+ const b=models.at(-1)!,id=b.id+'1';b.banks.push(id)
  sounds[id]=[name,feel,'#'+tint,'ComputerBase · '+b.name,b.link]
 }
 const black='222429 292a2f 24252b 33353b f3f5fe'
@@ -55,10 +56,10 @@ add('gpro','Logitech','PRO X TKL LIGHTSPEED','White','tkl',352,150,white,0,'GX B
 add('v5','CHERRY XTRFY','K5V2 Compact','Transparent White','small',326,112,'dedbdb ffffff fafafb f8f8f8 696e75',0,'MX2A Red','Linear red','ea6052',{lights:2,plate:'#becad9',radius:5})
 add('x60','Logitech','PRO X 60 LIGHTSPEED','Black','mini',290,103,black,2,'GX Optical Tactile','Tactile optical','865849',{lights:2,deck:12})
 const fn=Array.from({length:12},(_,i)=>'F'+(i+1))
-const ctl=[['ControlLeft',1.25],['MetaLeft',1.25],['AltLeft',1.25],['Space',6.25]]
+const ctl:RowItem[]=[['ControlLeft',1.25],['MetaLeft',1.25],['AltLeft',1.25],['Space',6.25]]
 const arrows=['ArrowLeft','ArrowDown','ArrowRight']
 const media=['Calculator','AudioVolumeMute','AudioVolumeDown','AudioVolumeUp']
-export function populate(b,row,nums,letters){
+export function populate(b:Model,row:AddRow,nums:RowItem[],letters:(s:string)=>string[]){
  const {id,form:f,units:W,rows:D}=b
  const spec=['full','tkl'].includes(f),sixty=f==='mini'||f==='hh',short=sixty||f==='small',pad=f==='wide'||f==='mac'
  const y=D-5-(pad||f==='rog'||f==='spaced'?.15:0)
@@ -71,7 +72,7 @@ export function populate(b,row,nums,letters){
   row(1.5,4,['AltLeft',['MetaLeft',1.5],['Space',6],['MetaRight',1.5],'AltRight'])
   return
  }
- const group=(start,gap)=>{row(0,0,['Escape']);for(let i=0;i<3;i++)row(start+i*(4+gap),0,fn.slice(i*4,i*4+4))}
+ const group=(start:number,gap:number)=>{row(0,0,['Escape']);for(let i=0;i<3;i++)row(start+i*(4+gap),0,fn.slice(i*4,i*4+4))}
  if(spec){
   group(2,.5)
   row(15.5,0,['PrintScreen','ScrollLock','Pause'])
@@ -121,8 +122,8 @@ export function populate(b,row,nums,letters){
   row(0,D-1,[...ctl,'AltRight','Fn',...(end>=16?['ControlRight']:[])])
  }
 }
-const caps={ESC:'Esc',BACKSPACE:'Backspace',TAB:'Tab',CAPS:'Caps Lock',ENTER:'Enter',SHIFT:'Shift',CTRL:'Ctrl',OPT:'Alt',CMD:'Win',FN:'Fn',PGUP:'PgUp',PGDN:'PgDn',HOME:'Home',END:'End',DEL:'Del',INS:'Ins',PRTSC:'PrtSc',ContextMenu:'Menu',MediaStop:'Stop',MediaTrackNext:'Next',MediaTrackPrevious:'Prev',MediaPlayPause:'Play'}
-export function finish(b,list){
+const caps:Record<string,string>={ESC:'Esc',BACKSPACE:'Backspace',TAB:'Tab',CAPS:'Caps Lock',ENTER:'Enter',SHIFT:'Shift',CTRL:'Ctrl',OPT:'Alt',CMD:'Win',FN:'Fn',PGUP:'PgUp',PGDN:'PgDn',HOME:'Home',END:'End',DEL:'Del',INS:'Ins',PRTSC:'PrtSc',ContextMenu:'Menu',MediaStop:'Stop',MediaTrackNext:'Next',MediaTrackPrevious:'Prev',MediaPlayPause:'Play'}
+export function finish(b:Model,list:KeyDef[]){
  const {id,alpha,mod,accent,ink,altInk}=b
  for(const k of list){
   const c=k.code,num=c.startsWith('Numpad'),fun=/^F[0-9]/.test(c),arrow=c.startsWith('Arrow')
@@ -138,7 +139,7 @@ export function finish(b,list){
    if(k.color===mod)k.ink='#edf3ff'
   }
   if(id==='hh'){
-   k.label=({ControlLeft:'Control',Backspace:'Delete',MetaLeft:'◇',MetaRight:'◇'})[c]||k.label
+   k.label=({ControlLeft:'Control',Backspace:'Delete',MetaLeft:'◇',MetaRight:'◇'} as Record<string,string>)[c]||k.label
   }
   if(id==='pop'){
    k.color=c.startsWith('Emoji')?'#ab92d4':c==='Escape'?'#69588b':arrow||al||fun?alpha:mod
@@ -156,7 +157,7 @@ export function finish(b,list){
   if(id==='akko'&&arrow)k.color=mod
   if(id==='mx'&&fun)k.color=mod
   if(id==='sf'&&c==='Escape')k.ink='#403722'
-  if(c==='Knob')k.color=b.knob
+  if(c==='Knob')k.color=b.knob!
   k.corner=b.round||c==='Knob'?8.96:undefined
  }
 }

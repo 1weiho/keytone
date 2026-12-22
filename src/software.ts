@@ -1,36 +1,40 @@
-import {trim,drawTrim} from './trim.js'
-import {Matrix4,LinearSRGBColorSpace} from 'three'
+import {trim,drawTrim} from './trim.ts'
+import {Matrix4,LinearSRGBColorSpace,type Object3D,type PerspectiveCamera} from 'three'
+import type {BuiltBoard,Key,Layout,Point} from './types.ts'
+type Paint=string|CanvasGradient
+type Stop=[at:number,color:string]
+type Sprite={hash:string,light:number,buffer:HTMLCanvasElement,X:number,Y:number}
 // Canvas renderer for devices without WebGL. Draw projected, bevelled solids in
 // depth order using the same positions, camera and key travel as the GL models.
-const {cos,sin,PI,min,max,abs,round}=Math
-const colors=new Map()
-function shade(color,t,l=0){
- let key=color+':'+t+':'+l
- if(colors.has(key))return colors.get(key)
+const {cos,sin,PI,min,max,round}=Math
+const colors=new Map<string,string>()
+function shade(color:string,t:number,l=0){
+ const key=color+':'+t+':'+l,known=colors.get(key)
+ if(known)return known
  const x=parseInt(color.slice(1),16)
  const result='rgb('+[x>>16,x>>8&255,x&255].map(v=>round(min(255,max(0,v*t+l)))).join(',')+')'
  if(colors.size<2200)colors.set(key,result)
  return result
 }
-const mix=(c,d,w)=>'#'+[1,3,5].map(i=>round(parseInt(c.substring(i,i+2),16)*(1-w)+parseInt(d.substring(i,i+2),16)*w).toString(16).padStart(2,'0')).join('')
-export function software(canvas,camera){
- const g=canvas.getContext('2d'),clip=new Matrix4(),mv=new Matrix4()
- let dpr,W,H,board,scale
- const base=document.createElement('canvas'),cache=base.getContext('2d')
+const mix=(c:string,d:string,w:number)=>'#'+[1,3,5].map(i=>round(parseInt(c.substring(i,i+2),16)*(1-w)+parseInt(d.substring(i,i+2),16)*w).toString(16).padStart(2,'0')).join('')
+export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
+ const g=canvas.getContext('2d')!,clip=new Matrix4(),mv=new Matrix4()
+ let dpr:number,W:number,H:number,board:Object3D,scale:number
+ const base=document.createElement('canvas'),cache=base.getContext('2d')!
  let old=''
  let c=g
- function loc(x,y,z){
+ function loc(x:number,y:number,z:number):Point{
   const e=clip.elements,iw=1/(x*e[3]+y*e[7]+z*e[11]+e[15])
   return [(1+(x*e[0]+y*e[4]+z*e[8]+e[12])*iw)*W/2,(1-(x*e[1]+y*e[5]+z*e[9]+e[13])*iw)*H/2]
  }
- function depth(k){let e=mv.elements;return e[2]*k.x+e[10]*k.z}
- function gradient(a,b,stops){
+ function depth(k:{x:number,z:number}){let e=mv.elements;return e[2]*k.x+e[10]*k.z}
+ function gradient(a:Point,b:Point,stops:Stop[]){
   const g=c.createLinearGradient(a[0],a[1],b[0],b[1])
   stops.forEach(([p,color])=>g.addColorStop(p,color));return g
  }
- function rr(x,y,z,w,h,r,tilt=0){
+ function rr(x:number,y:number,z:number,w:number,h:number,r:number,tilt=0){
   const a=x-w/2,b=x+w/2,d=z-h/2,f=z+h/2
-  const pt=(u,v)=>loc(u,y+tilt*(v-z),v)
+  const pt=(u:number,v:number)=>loc(u,y+tilt*(v-z),v)
   r=Math.min(r,w*.5,h*.5)
   const k=r*.447715
   const p=new Path2D()
@@ -42,16 +46,16 @@ export function software(canvas,camera){
   p.closePath()
   return p
  }
- function fill(p,paint,stroke=0){
+ function fill(p:Path2D,paint:Paint,stroke=0){
   c.fillStyle=paint;c.fill(p)
   if(stroke){c.strokeStyle=paint;c.lineWidth=stroke;c.stroke(p)}
  }
- function shadow(p,color,blur,dx=0,dy=0){
+ function shadow(p:Path2D,color:string,blur:number,dx=0,dy=0){
   c.save();c.shadowColor=color;c.shadowBlur=blur*scale*dpr;c.shadowOffsetX=dx*scale*dpr;c.shadowOffsetY=dy*scale*dpr
   c.shadowOffsetX+=W*dpr*3;c.translate(-W*3,0);fill(p,'#14171a');c.restore()
  }
- function box(x,y,z,w,h,r,col){fill(rr(x,y,z,w,h,r),col)}
- function setup(b){
+ function box(x:number,y:number,z:number,w:number,h:number,r:number,col:Paint){fill(rr(x,y,z,w,h,r),col)}
+ function setup(b:Layout<Key>){
   const {width:w,depth:d,idx:i,deck}=b,n=!i,k=i===1,duck=i===2,Y=deck*1.04+1.55,R=b.radius||(n?6.4:k?3.3:2.5),offset=b.offset||0
   const orig=clip.clone()
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -60,7 +64,7 @@ export function software(canvas,camera){
   shadow(bottom,'rgba(18,23,27,.21)',7.3,2.9,3.8)
   shadow(bottom,'rgba(17,19,23,.35)',2.4,.46,.61)
   clip.copy(orig)
-  const coat=(p,q,stops)=>gradient(p,q,stops.map(([u,t,l])=>[u,shade(b.shell,t,l)]))
+  const coat=(p:Point,q:Point,stops:[at:number,t:number,l:number][])=>gradient(p,q,stops.map(([u,t,l])=>[u,shade(b.shell!,t,l)]))
   const metal=b.shell?coat(loc(-w/2,5,0),loc(w/2,5,0),[[0,.72,8],[.17,.9,10],[.92,.55,4],[1,.84,10]]):gradient(loc(-w/2,5,0),loc(w/2,5,0),n?[[0,'#888b8b'],[.04,'#b7bbba'],[.21,'#a5a6a8'],[.7,'#898b8d'],[.96,'#838588'],[1,'#b8babc']]:[[0,'#262a2f'],[.04,'#373a3d'],[.34,'#24272a'],[.85,'#17191f'],[1,'#33363b']])
   for(let y=0;y<Y;y+=.38){
    const delta=y/Y, inset=delta<.49?2.65-1.75*delta:delta<.56?.65:0
@@ -86,7 +90,7 @@ export function software(canvas,camera){
    box(x,y-.42,z,p.w+.16,p.h+.16,p.r,shade(p.color,.68))
    box(x,y,z,p.w,p.h,p.r,p.color)
    if(!p.label)continue
-   const art=p.art??=drawTrim(p),pt=loc(x,y,z),dx=loc(x+.5,y,z),dz=loc(x,y,z+.5)
+   const art=p.art??=drawTrim(p)!,pt=loc(x,y,z),dx=loc(x+.5,y,z),dz=loc(x,y,z+.5)
    c.save();c.clip(rr(x,y,z,p.w,p.h,p.r))
    c.transform((dx[0]-pt[0])*2,(dx[1]-pt[1])*2,(dz[0]-pt[0])*2,(dz[1]-pt[1])*2,...pt)
    c.drawImage(art,-p.w*.5,-p.h*.5,p.w,p.h);c.restore()
@@ -104,8 +108,8 @@ export function software(canvas,camera){
    }
   }
  }
- function drawKey(k,b,angle){
-  const {x,z,code}=k,Y=k.node.position.y,duck=(b.idx===2||b.profile==='high')&&!k.wheel,n=!b.idx,kc=b.idx===1
+ function drawKey(k:Key,b:Layout<Key>,angle:number){
+  const {x,z,code}=k,Y=k.node.position.y,duck=(b.idx===2||b.profile==='high')&&!k.wheel,n=!b.idx
   const a=duck?[.125,.125,.047,-.035,-.105,-.118][k.row]:0
   const h=b.capHeight+(duck?[1.25,1.25,.35,0,.4,.85][k.row]:0)
   const w=k.w*19-(duck?1.26:n?.78:1.12),d=k.h*19-(duck?1.26:n?.78:1.12),R=k.corner||(duck?1.55:n?3.8:2.92),I=duck?2.57:n?.98:1.36
@@ -115,7 +119,7 @@ export function software(canvas,camera){
   const lit='#'+lg
   const cap=mix(k.color,lit,.064*k.flash),m=1-k.motion*.19
   const bright=(n?.984:.99)-(x/b.width+.15)*.03-(z/b.depth)*.049
-  const color=(f,l=0)=>shade(cap,round(f*bright*m*1000)/1000,l)
+  const color=(f:number,l=0)=>shade(cap,round(f*bright*m*1000)/1000,l)
   const pos=loc(x,b.deck+2,z),delta=Math.hypot(pt[0]-pos[0],pt[1]-pos[1])
   if(delta>scale*h*.34){
    const y0=b.deck*1.04+2
@@ -188,7 +192,7 @@ export function software(canvas,camera){
    }
    box(x,y+10.98,z,12.68,12.68,6.34,'#ff936c')
    fill(rr(x,y+11.2,z,12.21,12.21,6.1),gradient(loc(x-5,y+11,z-4),loc(x+5,y+11,z+4),[[0,'#ff8769'],[1,'#fc4d28']]))
-   const line=(Y,dx,col,width)=>{
+   const line=(Y:number,dx:number,col:string,width:number)=>{
     c.beginPath();c.moveTo(...loc(x+sin(angle)*4.3+dx,y+Y,z+cos(angle)*4.3))
     c.lineTo(...loc(x-sin(angle)*4.3+dx,y+Y,z-cos(angle)*4.3))
     c.strokeStyle=col;c.lineWidth=width*scale;c.lineCap='round';c.stroke()
@@ -197,15 +201,15 @@ export function software(canvas,camera){
   }
  }
  // Isolate the projected caps so normal typing only redraws moving parts.
- const sprites=new WeakMap()
- function sprite(k,b,angle,hash,light){
+ const sprites=new WeakMap<Key,Sprite>()
+ function sprite(k:Key,b:Layout<Key>,angle:number,hash:string,light:number){
   if(k.motion||k.wheel||hovered===k||scale>7){
    drawKey(k,b,angle);return
   }
   const baseGlow=(light===2?.79:light===3?.56:0)
   let stored=sprites.get(k)
   if(!stored||stored.hash!==hash||stored.light!==light){
-   const points=[]
+   const points:Point[]=[]
    for(let i of [-1,1])for(let j of [-1,1])for(let y of [k.rest-5,k.rest+b.capHeight+3])
     points.push(loc(k.x+i*k.w*9.5,y,k.z+j*k.h*9.5))
    const xs=points.map(a=>a[0]),ys=points.map(a=>a[1])
@@ -214,7 +218,7 @@ export function software(canvas,camera){
    buffer.width=Math.ceil((max(...xs)+pad)*dpr-X);buffer.height=Math.ceil((max(...ys)+pad)*dpr-Y)
    if(buffer.width>4096||buffer.height>4096){drawKey(k,b,angle);return}
    const save=c,real=k.flash
-   c=buffer.getContext('2d');c.setTransform(dpr,0,0,dpr,-X,-Y);c.imageSmoothingQuality='high'
+   c=buffer.getContext('2d')!;c.setTransform(dpr,0,0,dpr,-X,-Y);c.imageSmoothingQuality='high'
    k.flash=baseGlow;drawKey(k,b,angle);k.flash=real;c=save
    stored={hash,light,buffer,X,Y};sprites.set(k,stored)
   }
@@ -228,13 +232,13 @@ export function software(canvas,camera){
   }
   c.drawImage(buffer,X/dpr,Y/dpr,buffer.width/dpr,buffer.height/dpr)
  }
- let hovered
+ let hovered:Key|undefined
  return {
- size(w,h){
+ size(w:number,h:number){
   W=w;H=h;dpr=min(2.25,max(1.75,devicePixelRatio),Math.sqrt(4600000/(w*h)))
   base.width=canvas.width=round(w*dpr);base.height=canvas.height=round(h*dpr);old=''
  },
- draw(obj,lights,angle,behind){
+ draw(obj:BuiltBoard,lights:number,angle:number,behind:(c:CanvasRenderingContext2D)=>void){
   const {b}=obj
   board=obj.board
   mv.multiplyMatrices(camera.matrixWorldInverse,board.matrixWorld)

@@ -1,21 +1,23 @@
-export function legend(k,id){
+import type {KeyDef,Point} from './types.ts'
+const turns:Record<string,number>={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3}
+export function legend(k:KeyDef,id:number){
  const {code,label,shift}=k,n=id===0,keychron=id===1,duck=id===2
  const W=Math.round(k.w*192),H=k.h*192, canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H
- const c=canvas.getContext('2d'), ink=k.ink||(n?'#35373b':'#fcfcff'),gold='#ffc452'
+ const c=canvas.getContext('2d')!, ink=k.ink||(n?'#35373b':'#fcfcff'),gold='#ffc452'
  c.translate(W/2,H/2);c.lineCap='round';c.lineJoin='round';c.strokeStyle=c.fillStyle=ink
- function text(t,x,y,size,weight=500,fill=ink,align='center'){
+ function text(t:string,x:number,y:number,size:number,weight=500,fill=ink,align:CanvasTextAlign='center'){
   c.font=weight+' '+size+'px Inter, Arial, sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=fill
   c.fillText(t,x,y+size*.035,W-(duck?76:57))
  }
- function line(points,width=4){
+ function line(points:Point[],width=4){
   c.lineWidth=width;c.beginPath()
   points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()
  }
- function arc(x,y,r,a=0,b=Math.PI*2){
+ function arc(x:number,y:number,r:number,a=0,b=Math.PI*2){
   c.lineWidth=4;c.beginPath();c.arc(x,y,r,a,b);c.stroke()
  }
- function symbol(i){
+ function symbol(i:number){
   c.save();c.translate(0,-32);c.scale(.91,.91)
   if(i<=2){
    arc(0,0,i===1?9:12)
@@ -41,13 +43,13 @@ export function legend(k,id){
   c.restore()
  }
  if(id>2){
-  const a=k.brand
+  const a=k.brand!
   const gamer=['w60','woot','k70','g515','apex','rv3','razer','x60','gpro'].includes(a)
   const left=['hh','dragon','akko','mk','q5','k65','mon','sf'].includes(a)
   const align=left?'left':'center',x=left?-W/2+48:0,y=left?-26:gamer?-18:0
   if(code==='Knob')return canvas
   if(code.startsWith('Arrow')){
-   c.rotate(({ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3})[code]*Math.PI/2)
+   c.rotate(turns[code]*Math.PI/2)
    line([[-25,0],[23,0],[5,-17]],4.8);line([[23,0],[5,17]],4.8)
   }else if(code.startsWith('Emoji')){
    arc(0,0,33)
@@ -75,7 +77,7 @@ export function legend(k,id){
  }
  if(n&&['Escape','Delete'].includes(code)){c.fillStyle='#00000020';c.beginPath();c.arc(0,0,38,0,7);c.fill()}
  else if(code.startsWith('Arrow')){
-  c.rotate(({ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3})[code]*Math.PI/2)
+  c.rotate(turns[code]*Math.PI/2)
   line([[-8,-14],[6,0],[-8,14]],n?6:5)
  }else if(duck){
   const x=-W/2+43,y=-H/2+55

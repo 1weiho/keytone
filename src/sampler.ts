@@ -1,6 +1,6 @@
 // Detect separate transients against a rolling noise floor. Work with mono
 // channel data from the local file. The original never leaves the device.
-export function sliceRecording(input,rate){
+export function sliceRecording(input:Float32Array,rate:number){
  const bin=Math.max(1,Math.round(rate*.002))
  const count=Math.floor(input.length/bin)
  const energy=new Float32Array(count)
@@ -13,14 +13,14 @@ export function sliceRecording(input,rate){
  }
  if(peak<.0002)throw Error('Recording too quiet. Try a louder one.')
  const floor=energy.slice().sort()[Math.floor(count*.35)]
- const hits=[]
+ const hits:{index:number,value:number}[]=[]
  for(let i=0;i<count-6;i++){
   let pre=0
   for(let j=Math.max(0,i-7);j<i;j++)pre+=energy[j]/7
   if(energy[i]<Math.max(floor*2.1,peak*.035,pre*2))continue
   let best=i
   for(let j=i+1;j<Math.min(i+12,count);j++)if(energy[j]>energy[best])best=j
-  if(!hits.length||i-hits.at(-1).index>29)hits.push({index:i,value:energy[best]})
+  if(!hits.length||i-hits.at(-1)!.index>29)hits.push({index:i,value:energy[best]})
   i=best+12
  }
  if(!hits.length)throw Error('No clear keystrokes found. Try another recording.')

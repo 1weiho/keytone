@@ -1,15 +1,49 @@
 import * as T from 'three'
-import { layout, banks, boards } from './layout.js'
-import { build, dispose } from './model.js'
-import { software } from './software.js'
-import { createHologram } from './hologram.js'
-import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.js'
+import { layout, banks, boards } from './layout.ts'
+import { build, dispose } from './model.ts'
+import { software } from './software.ts'
+import { createHologram } from './hologram.ts'
+import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.ts'
+import type { BuiltBoard, Key, Layout, Spec, Timer, Toast } from './types.ts'
 
-export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHologram, toast }) {
+interface StudioOptions {
+  onSpec: (board: Spec, bank: string) => void
+  onView: (view: number) => void
+  onPlaying: (playing: boolean) => void
+  onLight: (light: number) => void
+  onHologram: (on: boolean) => void
+  toast: Toast
+}
+type Pose = [yaw: number, pitch: number, zoom: number, px: number, py: number]
+// A pointer on the canvas, with its latest (x, y) and first (u, v) positions.
+interface Drag {
+  x: number
+  y: number
+  u: number
+  v: number
+  k: Key | null | undefined
+  mode: 'pan' | 'wheel' | 'rotate'
+  angle: number
+  volume: number
+  moved?: boolean
+}
+// Physical keys are held by code, pointers by ID.
+type HoldId = string | number
+
+export type Studio = ReturnType<typeof createStudio>
+
+export function createStudio(
+  canvas: HTMLCanvasElement,
+  { onSpec, onView, onPlaying, onLight, onHologram, toast }: StudioOptions,
+) {
   const controller = new AbortController()
   const { signal } = controller
-  function listen(target, event, listener) {
-    target.addEventListener(event, listener, { signal })
+  function listen<E extends keyof HTMLElementEventMap>(
+    target: HTMLElement | Window,
+    event: E,
+    listener: (e: HTMLElementEventMap[E]) => void,
+  ) {
+    target.addEventListener(event, listener as EventListener, { signal })
   }
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(19, 1, 2, 4000),
@@ -27,34 +61,35 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
   const easeOff = matchMedia('(prefers-reduced-motion: reduce)').matches
   const hologram = createHologram({ instant: easeOff })
   scene.add(hologram.mesh)
-  let obj,
-    b,
-    byCode,
-    bank,
+  // The first four are unset until the first select().
+  let obj!: BuiltBoard,
+    b!: Layout<Key>,
+    byCode!: Map<string, Key>,
+    bank!: string,
     full = false,
     lights = boards.map((b, i) => b.lights ?? (i === 2 ? 2 : 1)),
     switches = boards.map((b) => b.banks[0])
-  let w,
-    h,
+  let w: number,
+    h: number,
     zoom = 1,
     yaw = 0,
     pitch = 1,
     px = 0,
     py = 0,
     view = 0,
-    target = null,
-    hov = null,
+    target: { t: number; a: Pose; z: Pose } | null = null,
+    hov: Key | null | undefined = null,
     raf = 0,
     tick = 0,
     dirty = true,
     flashAt = -1000,
     knobAngle = 0,
     caps = false
-  const touches = new Map(),
-    held = new Map()
-  const clamp = (v, a, z) => Math.min(z, Math.max(a, v)),
+  const touches = new Map<number, Drag>(),
+    held = new Map<HoldId, Key>()
+  const clamp = (v: number, a: number, z: number) => Math.min(z, Math.max(a, v)),
     rad = Math.PI / 180,
-    stage = canvas.parentElement
+    stage = canvas.parentElement!
   function size() {
     w = stage.clientWidth
     h = stage.clientHeight
@@ -63,7 +98,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
         Math.min(2.35, Math.max(devicePixelRatio, 1.55), Math.sqrt(4900000 / (w * h))),
       )
       renderer.setSize(w, h, false)
-    } else fallback.size(w, h)
+    } else fallback!.size(w, h)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     dirty = true
@@ -111,17 +146,18 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     aim()
     scene.updateMatrixWorld()
     if (renderer) renderer.render(scene, camera)
-    else fallback.draw(obj, lights[b.idx], knobAngle, (c) => hologram.drawFlat(c, w, h, camera))
+    else fallback!.draw(obj, lights[b.idx], knobAngle, (c) => hologram.drawFlat(c, w, h, camera))
     dirty = false
   }
-  function frame(t) {
+  function frame(t: number) {
     raf = 0
     const dt = Math.min(0.05, (t - tick) / 1000 || 1 / 60)
     tick = t
     let animate = false
     if (target) {
-      const k = 1 - Math.pow(1 - clamp((t - target.t) / 360, 0, 1), 4)
-      ;[yaw, pitch, zoom, px, py] = target.a.map((v, i) => v + (target.z[i] - v) * k)
+      const { t: from, a, z } = target
+      const k = 1 - Math.pow(1 - clamp((t - from) / 360, 0, 1), 4)
+      ;[yaw, pitch, zoom, px, py] = a.map((v, i) => v + (z[i] - v) * k)
       if (k >= 1) target = null
       animate = dirty = true
     }
@@ -185,7 +221,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     dirty = true
     if (!raf) raf = requestAnimationFrame(frame)
   }
-  function indicate(i) {
+  function indicate(i: number) {
     if (i === view) return
     view = i
     onView(i)
@@ -193,8 +229,8 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
   function reset(i = 0, immediate = false) {
     if (!b) return
     const pitch0 = w <= 720 && h > w ? 66 : h < 540 ? 57 : 56
-    const a = [yaw, pitch, zoom, px, py],
-      z = [
+    const a: Pose = [yaw, pitch, zoom, px, py],
+      z: Pose = [
         [(h < 540 ? 7.8 : 10) * rad, 0, 19 * rad][i],
         [pitch0 * rad, Math.PI / 2, 24 * rad][i],
         1,
@@ -216,7 +252,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     onSpec({ ...board, keyCount: list.length }, bank)
     onLight(lights[b.idx])
   }
-  function setBank(id) {
+  function setBank(id: string) {
     start()
     bank = switches[b.idx] = id
     specs()
@@ -226,7 +262,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     press(byCode.get('KeyJ'), 'test')
     later(() => release('test'), 120)
   }
-  async function importRecording(file) {
+  async function importRecording(file: File | undefined) {
     if (!file) return
     const idx = b.idx,
       id = 'custom' + idx
@@ -245,10 +281,10 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
       }
       toast(`Detected ${count} ${count === 1 ? 'keystroke' : 'keystrokes'}`)
     } catch (e) {
-      if (!signal.aborted) toast(e.message, 2600)
+      if (!signal.aborted) toast((e as Error).message, 2600)
     }
   }
-  function select(i, force = false) {
+  function select(i: number, force = false) {
     if (i === b?.idx && !force) return
     stop()
     clearKeys()
@@ -258,12 +294,13 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
       scene.remove(obj.root)
       dispose(obj.root)
     }
-    b = layout(i, full)
+    const next = layout(i, full)
     bank = switches[i]
     preload(bank)
-    b.banks = b.banks.slice()
-    if (banks['custom' + i]) b.banks.push('custom' + i)
-    obj = build(b)
+    next.banks = next.banks.slice()
+    if (banks['custom' + i]) next.banks.push('custom' + i)
+    obj = build(next)
+    b = obj.b
     scene.add(obj.root)
     byCode = new Map(b.list.map((k) => [k.code, k]))
     specs()
@@ -280,26 +317,26 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
   }
   let lastX = 0,
     lastZ = 0,
-    transition
-  const pending = new Set()
-  function later(fn, ms) {
+    transition: Animation | undefined
+  const pending = new Set<Timer>()
+  function later(fn: () => void, ms: number) {
     const timer = setTimeout(() => {
       pending.delete(timer)
       fn()
     }, ms)
     pending.add(timer)
   }
-  function playNote(k, up) {
+  function playNote(k: Key, up: boolean) {
     sample(k, b, bank, up).catch(
       () => !signal.aborted && toast('Could not play audio. Check your browser’s sound settings.'),
     )
   }
-  function project(k) {
+  function project(k: Key) {
     const shift = [...held.values()].some((v) => v.code.startsWith('Shift'))
     hologram.type(k, { shift, caps })
     update()
   }
-  function press(k, id) {
+  function press(k: Key | null | undefined, id: HoldId) {
     if (!k || held.has(id)) return
     held.set(id, k)
     if (k.aim) return
@@ -313,7 +350,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     playNote(k, false)
     update()
   }
-  function release(id) {
+  function release(id: HoldId) {
     const k = held.get(id)
     if (!k) return
     held.delete(id)
@@ -336,7 +373,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     update()
   }
   let playing = false,
-    demos = []
+    demos: Timer[] = []
   function stop() {
     playing = false
     demos.forEach(clearTimeout)
@@ -352,11 +389,12 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     onPlaying(true)
     hologram.clear()
     let clock = 0
+    const named: Record<string, string> = { ' ': 'Space', '\n': 'Enter', ';': 'Semicolon' }
     const phrase = 'hello world\nkeytone   asdf jkl;\nmechanical keyboards\n'
     for (let i = 0; i < phrase.length; i++) {
       const ch = phrase[i],
         id = 'demo' + i,
-        code = { ' ': 'Space', '\n': 'Enter', ';': 'Semicolon' }[ch] || 'Key' + ch.toUpperCase()
+        code = named[ch] || 'Key' + ch.toUpperCase()
       const key = byCode.get(code)
       demos.push(
         setTimeout(() => press(key, id), clock),
@@ -366,7 +404,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     }
     demos.push(setTimeout(stop, clock + 80))
   }
-  function hit(e) {
+  function hit(e: MouseEvent): Key | undefined {
     if (!b) return
     ray.setFromCamera(new T.Vector2((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2), camera)
     return ray.intersectObjects(
@@ -374,7 +412,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
       false,
     )[0]?.object.userData.key
   }
-  let pinch = null
+  let pinch: ReturnType<typeof delta> | null = null
   function delta() {
     const [a, c] = [...touches.values()]
     return {
@@ -388,18 +426,18 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     indicate(-1)
     update()
   }
-  function pan(dx, dy) {
+  function pan(dx: number, dy: number) {
     px = clamp(px + dx, -w * (0.3 + 0.34 * zoom), w * (0.3 + 0.34 * zoom))
     py = clamp(py + dy, -h * (0.32 + 0.3 * zoom), h * (0.32 + 0.3 * zoom))
   }
   listen(canvas, 'pointerdown', (e) => {
     e.preventDefault()
-    document.activeElement.blur()
+    ;(document.activeElement as HTMLElement | null)?.blur()
     start()
     const id = e.pointerId,
       k = e.button === 0 ? hit(e) : null
     canvas.setPointerCapture(id)
-    const p = {
+    const p: Drag = {
       x: e.clientX,
       y: e.clientY,
       u: e.clientX,
@@ -467,7 +505,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
       custom()
     }
   })
-  function end(e) {
+  function end(e: PointerEvent) {
     const p = touches.get(e.pointerId)
     if (!p) return
     const tap = !p.moved && e.type === 'pointerup'
@@ -481,7 +519,8 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     }
     if (tap && p.k?.code === 'Light') setLight((lights[b.idx] + 1) % 4)
   }
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(canvas, ev, end)
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    listen(canvas, ev, end)
   listen(canvas, 'pointerleave', () => {
     hov = null
     update()
@@ -517,11 +556,12 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     }
     if (e.code === 'Escape' && document.fullscreenElement) return
     if ((e.metaKey || e.ctrlKey || e.altKey) && !['Meta', 'Alt', 'Control'].includes(e.key)) return
+    const el = e.target as HTMLElement
     if (
       document.activeElement?.matches(':focus-visible') &&
       (e.code === 'Tab' ||
-        (['Enter', 'Space'].includes(e.code) && e.target.closest('button,a')) ||
-        (e.target.id === 'volume' && e.code.startsWith('Arrow')))
+        (['Enter', 'Space'].includes(e.code) && el.closest('button,a')) ||
+        (el.id === 'volume' && e.code.startsWith('Arrow')))
     )
       return
     const key = byCode.get(e.code)
@@ -539,7 +579,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     touches.clear()
     stop()
   })
-  function setLight(i) {
+  function setLight(i: number) {
     lights[b.idx] = i
     onLight(i)
     if (i === 1) {
@@ -549,7 +589,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     update()
   }
 
-  function setHologram(on) {
+  function setHologram(on: boolean) {
     hologram.toggle(on)
     onHologram(on)
     update()
@@ -585,7 +625,7 @@ export function createStudio(canvas, { onSpec, onView, onPlaying, onLight, onHol
     demo,
     pause,
     destroy,
-    setFull(value) {
+    setFull(value: boolean) {
       full = value
       select(2, true)
     },

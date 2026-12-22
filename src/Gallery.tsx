@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { boards, banks, layout } from './layout.js'
-import { switchTypes } from './collection.js'
-import { start, getVolume, mute, preload, sample } from './sound.js'
-import { Icon, IconButton, closeOnBackdrop } from './ui.jsx'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { boards, banks, layout } from './layout.ts'
+import { switchTypes } from './collection.ts'
+import { start, getVolume, mute, preload, sample } from './sound.ts'
+import { Icon, IconButton, closeOnBackdrop } from './ui.tsx'
+import type { SwitchType, Timer } from './types.ts'
 
-const matches = (x, query) => query.every((t) => x.includes(t))
-const clean = (s) => s.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff%]+/g, '')
+const matches = (x: string, query: string[]) => query.every((t) => x.includes(t))
+const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff%]+/g, '')
 const catalog = boards.map((b, i) => {
   const state = b.banks.flatMap((id) => banks[id].slice(0, 2)).join(' ')
   return {
@@ -27,7 +28,9 @@ const catalog = boards.map((b, i) => {
   }
 })
 
-function tabLabel(board, recent) {
+type Entry = (typeof catalog)[number]
+
+function tabLabel(board: Entry, recent: number[]) {
   if (!recent.some((i) => i !== board.i && boards[i].brand === board.brand)) return board.brand
   return board.name
     .replace('ROG ', '')
@@ -39,7 +42,14 @@ function tabLabel(board, recent) {
     .trim()
 }
 
-export function Tabs({ recent, current, onSelect, onOpen }) {
+interface TabsProps {
+  recent: number[]
+  current: number
+  onSelect: (index: number) => void
+  onOpen: () => void
+}
+
+export function Tabs({ recent, current, onSelect, onOpen }: TabsProps) {
   return (
     <nav aria-label="Switch keyboards" id="tabs">
       {recent.map((i) => {
@@ -67,12 +77,17 @@ export function Tabs({ recent, current, onSelect, onOpen }) {
   )
 }
 
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+interface Preview {
+  index?: number
+  status?: 'listening' | 'failed'
+}
 
 function usePreview() {
   const token = useRef(0)
-  const timer = useRef()
-  const [preview, setPreview] = useState({})
+  const timer = useRef<Timer>(undefined)
+  const [preview, setPreview] = useState<Preview>({})
   useEffect(
     () => () => {
       token.current++
@@ -87,7 +102,7 @@ function usePreview() {
     setPreview({})
   }
 
-  async function play(index) {
+  async function play(index: number) {
     start()
     stop()
     if (!getVolume()) mute()
@@ -99,7 +114,7 @@ function usePreview() {
       await preload(bank)
       for (const code of ['KeyT', 'KeyY', 'KeyP', 'KeyE', 'Space']) {
         if (token.current !== id) return
-        const key = board.list.find((k) => k.code === code)
+        const key = board.list.find((k) => k.code === code)!
         await sample(key, board, bank)
         await delay(69)
         if (token.current !== id) return
@@ -116,7 +131,15 @@ function usePreview() {
   return { preview, play, stop }
 }
 
-function Card({ board, chosen, onSelect, play, status }) {
+interface CardProps {
+  board: Entry
+  chosen: boolean
+  onSelect: (index: number) => void
+  play: (index: number) => void
+  status: Preview['status']
+}
+
+function Card({ board, chosen, onSelect, play, status }: CardProps) {
   const { i, brand, name, size } = board
   const title = brand + ' ' + name
   const [sound, , color] = banks[board.banks[0]]
@@ -164,24 +187,30 @@ function Card({ board, chosen, onSelect, play, status }) {
   )
 }
 
-export function Gallery({ dialog, current, onSelect }) {
-  const search = useRef(null)
-  const results = useRef(null)
+interface GalleryProps {
+  dialog: RefObject<HTMLDialogElement | null>
+  current: number | undefined
+  onSelect: (index: number) => void
+}
+
+export function Gallery({ dialog, current, onSelect }: GalleryProps) {
+  const search = useRef<HTMLInputElement>(null)
+  const results = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('All')
+  const [filter, setFilter] = useState<SwitchType | 'All'>('All')
   const { preview, play, stop } = usePreview()
   const words = query.trim().split(/\s+/).map(clean)
   const visible = catalog.filter(
     (b) => (filter === 'All' || b.tech === filter) && matches(b.query, words),
   )
 
-  function choose(index) {
-    dialog.current.close()
+  function choose(index: number) {
+    dialog.current!.close()
     onSelect(index)
   }
 
   useEffect(() => {
-    results.current.scrollTop = 0
+    results.current!.scrollTop = 0
   }, [query, filter])
 
   return (
@@ -234,11 +263,11 @@ export function Gallery({ dialog, current, onSelect }) {
             id="dismiss"
             name="close"
             label="Close keyboard library"
-            onClick={() => dialog.current.close()}
+            onClick={() => dialog.current!.close()}
           />
         </div>
         <div id="filters" aria-label="Filter by switch type">
-          {['All', ...switchTypes].map((kind) => (
+          {(['All', ...switchTypes] as const).map((kind) => (
             <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>
               {kind}
             </button>
@@ -254,7 +283,7 @@ export function Gallery({ dialog, current, onSelect }) {
               chosen={b.i === current}
               onSelect={choose}
               play={play}
-              status={preview.index === b.i ? preview.status : null}
+              status={preview.index === b.i ? preview.status : undefined}
             />
           ))}
         </section>
@@ -265,7 +294,7 @@ export function Gallery({ dialog, current, onSelect }) {
             onClick={() => {
               setQuery('')
               setFilter('All')
-              search.current.focus()
+              search.current!.focus()
             }}
           >
             Clear search and filters

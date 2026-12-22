@@ -1,14 +1,15 @@
+import type {Layout,Trim} from './types.ts'
 // Physical deck parts in millimetres. Both renderers share the same artwork.
-export function trim(b){
+export function trim(b:Layout):Trim[]{
  if(!b.id||!b.form)return []
- const out=[],{width:w,depth:d,id,shell,offset}=b
- const add=(x,z,width,height,color,r=1,label='',ink='#d6dae0',lift=1)=>{
-  const p={x,z,w:width,h:height,r,label,color,lift,ink}
+ const out:Trim[]=[],{width:w,depth:d,id,shell,offset}=b
+ const add=(x:number,z:number,width:number,height:number,color:string,r=1,label='',ink='#d6dae0',lift=1)=>{
+  const p:Trim={x,z,w:width,h:height,r,label,color,lift,ink}
   out.push(p);return p
  }
  const hole='#17181d',back=-d/2,top=offset-b.D/2+9.5,right=w/2
- const roller=(x,z,c)=>add(x,z,29,9,c,1.2,'roller','#18191e',2.1)
- const lamp=(x,z)=>add(x,z,2,2,'#7adacc',1)
+ const roller=(x:number,z:number,c:string)=>add(x,z,29,9,c,1.2,'roller','#18191e',2.1)
+ const lamp=(x:number,z:number)=>add(x,z,2,2,'#7adacc',1)
  switch(id){
   case 'k2':
    for(let s of [-1,1])add(s*(right-3.7),0,6.8,d-1.3,'#b3794c',.65,'wood','#83512c',1.25)
@@ -51,10 +52,10 @@ export function trim(b){
  }
  return out
 }
-export function drawTrim(p){
+export function drawTrim(p:Trim):HTMLCanvasElement|undefined{
  if(!p.label)return
  const image=document.createElement('canvas'),W=image.width=Math.round(7*p.w),H=image.height=Math.round(7*p.h)
- const c=image.getContext('2d')
+ const c=image.getContext('2d')!
  c.strokeStyle=c.fillStyle=p.ink
  if(p.label==='wood'){
   c.globalAlpha=.45

@@ -1,4 +1,25 @@
 import * as T from 'three'
+import type { KeyDef, Layout, Point } from './types.ts'
+
+interface Glyph {
+  text: string
+  width: number
+  tag?: boolean
+}
+interface Typed extends Glyph {
+  at: number
+}
+interface Modifiers {
+  shift?: boolean
+  caps?: boolean
+}
+interface Placement {
+  board: Layout
+  y: number
+  yaw: number
+  elevation: number
+  share: number
+}
 
 // Sizes are in model units. The panel is hinged on its bottom edge, just behind the keyboard.
 export const WIDTH = 192,
@@ -16,11 +37,11 @@ const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 const INK = '#057783',
   GLOW = '#12d3dc'
 
-const clamp = (v, a = 0, z = 1) => Math.min(z, Math.max(a, v))
-const easeOut = (v) => 1 - Math.pow(1 - v, 3)
+const clamp = (v: number, a = 0, z = 1) => Math.min(z, Math.max(a, v))
+const easeOut = (v: number) => 1 - Math.pow(1 - v, 3)
 
 const silent = ['ShiftLeft', 'ShiftRight', 'CapsLock', 'Knob']
-const names = {
+const names: Record<string, string> = {
   ArrowLeft: '←',
   ArrowRight: '→',
   ArrowUp: '↑',
@@ -30,7 +51,7 @@ const names = {
 }
 
 // What a key prints: a character, or a tag for keys that do not produce text.
-export function glyph(key, shift = false, caps = false) {
+export function glyph(key: KeyDef, shift = false, caps = false): Glyph | null {
   const { code, label } = key
   if (silent.includes(code)) return null
   if (code === 'Space') return { text: ' ', width: 1 }
@@ -44,7 +65,7 @@ export function glyph(key, shift = false, caps = false) {
 
 // The last rows of typed text, newest at the end.
 export function createTranscript() {
-  let rows = [[]]
+  let rows: Typed[][] = [[]]
   function newRow() {
     rows = [...rows, []].slice(-ROWS)
   }
@@ -59,23 +80,26 @@ export function createTranscript() {
       rows = [[]]
     },
     // Returns 'type', 'row' or 'erase', or null when the key prints nothing.
-    strike(key, { shift, caps, at = 0 } = {}) {
+    strike(
+      key: KeyDef,
+      { shift, caps, at = 0 }: Modifiers & { at?: number } = {},
+    ): 'type' | 'row' | 'erase' | null {
       if (key.code === 'Enter' || key.code === 'NumpadEnter') {
         newRow()
         return 'row'
       }
       if (key.code === 'Backspace') {
-        if (rows.at(-1).length) rows.at(-1).pop()
+        if (rows.at(-1)!.length) rows.at(-1)!.pop()
         else if (rows.length > 1) rows.pop()
         return 'erase'
       }
       const item = glyph(key, shift, caps)
       if (!item) return null
-      const used = rows.at(-1).reduce((sum, v) => sum + v.width, 0)
+      const used = rows.at(-1)!.reduce((sum, v) => sum + v.width, 0)
       // Leave one cell for the cursor.
       const wrap = used + item.width > COLS - 1
       if (wrap) newRow()
-      rows.at(-1).push({ ...item, at })
+      rows.at(-1)!.push({ ...item, at })
       return wrap ? 'row' : 'type'
     },
   }
@@ -86,8 +110,8 @@ export function createHologram({ instant = false } = {}) {
     layer = document.createElement('canvas')
   canvas.width = layer.width = WIDTH * DENSITY
   canvas.height = layer.height = HEIGHT * DENSITY
-  const c = canvas.getContext('2d'),
-    ink = layer.getContext('2d')
+  const c = canvas.getContext('2d')!,
+    ink = layer.getContext('2d')!
   const map = new T.CanvasTexture(canvas)
   map.premultiplyAlpha = true
   map.anisotropy = 6
@@ -112,9 +136,9 @@ export function createHologram({ instant = false } = {}) {
     struckAt = -Infinity,
     rowAt = -Infinity,
     stale = false
-  const since = (now, at) => (instant ? Infinity : Math.max(0, now - at))
+  const since = (now: number, at: number) => (instant ? Infinity : Math.max(0, now - at))
 
-  function toggle(value) {
+  function toggle(value: boolean) {
     on = value
     from = power
     switchedAt = performance.now()
@@ -122,7 +146,7 @@ export function createHologram({ instant = false } = {}) {
     stale = true
   }
 
-  function type(key, modifiers) {
+  function type(key: KeyDef, modifiers: Modifiers) {
     if (!on) return
     const at = performance.now()
     const result = transcript.strike(key, { ...modifiers, at })
@@ -137,7 +161,7 @@ export function createHologram({ instant = false } = {}) {
     stale = true
   }
 
-  function drawRow(row, y, alpha, now) {
+  function drawRow(row: Typed[], y: number, alpha: number, now: number) {
     let x = MARGIN
     ink.textBaseline = 'middle'
     for (const item of row) {
@@ -163,7 +187,7 @@ export function createHologram({ instant = false } = {}) {
     return x
   }
 
-  function draw(now) {
+  function draw(now: number) {
     const strike = 1 - clamp(since(now, struckAt) / STRIKE_MS),
       scroll = 1 - easeOut(clamp(since(now, rowAt) / 240))
     c.setTransform(DENSITY, 0, 0, DENSITY, 0, 0)
@@ -244,7 +268,7 @@ export function createHologram({ instant = false } = {}) {
   }
 
   // Advances the animation. Returns true while there is something new to render.
-  function step(now) {
+  function step(now: number) {
     const goal = on ? 1 : 0
     if (!stale) return false
     const progress = clamp(since(now, switchedAt) / POWER_MS)
@@ -258,7 +282,7 @@ export function createHologram({ instant = false } = {}) {
   }
 
   // Stand behind the far edge and lean back to face the camera, whichever side it is on.
-  function place({ board, y, yaw, elevation, share }) {
+  function place({ board, y, yaw, elevation, share }: Placement) {
     const behind = Math.cos(yaw) < 0,
       side = behind ? -1 : 1,
       size = (board.width * share) / WIDTH,
@@ -276,9 +300,14 @@ export function createHologram({ instant = false } = {}) {
 
   // Projected version for the Canvas renderer.
   const point = new T.Vector3()
-  function drawFlat(target, w, h, camera) {
+  function drawFlat(
+    target: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    camera: T.Camera,
+  ) {
     if (!mesh.visible) return
-    const corner = (x, y) => {
+    const corner = (x: number, y: number): Point => {
       point.set(x, y, 0).applyMatrix4(mesh.matrixWorld).project(camera)
       return [((point.x + 1) * w) / 2, ((1 - point.y) * h) / 2]
     }

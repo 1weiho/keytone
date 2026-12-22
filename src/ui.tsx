@@ -1,4 +1,6 @@
-const icons = {
+import type { ComponentProps, MouseEvent } from 'react'
+
+const paths = {
   volume: (
     <>
       <path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 8a5.4 5.4 0 0 1 0 8M18 4.8a9.4 9.4 0 0 1 0 14.4" />
@@ -88,9 +90,11 @@ const icons = {
     </>
   ),
 }
-icons.keyboard = icons.top
+const icons = { ...paths, keyboard: paths.top }
 
-export function Icon({ name }) {
+export type IconName = keyof typeof icons | 'grid'
+
+export function Icon({ name }: { name: IconName }) {
   if (name === 'grid')
     return (
       <svg
@@ -125,7 +129,12 @@ export function Icon({ name }) {
   )
 }
 
-export function IconButton({ name, label, className = '', ...props }) {
+interface IconButtonProps extends Omit<ComponentProps<'button'>, 'name'> {
+  name: IconName
+  label: string
+}
+
+export function IconButton({ name, label, className = '', ...props }: IconButtonProps) {
   return (
     <button className={'icon ' + className} aria-label={label} data-ico={name} {...props}>
       <Icon name={name} />
@@ -133,7 +142,7 @@ export function IconButton({ name, label, className = '', ...props }) {
   )
 }
 
-export function closeOnBackdrop(event) {
+export function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
   const dialog = event.currentTarget
   const r = dialog.getBoundingClientRect()
   const { clientX: x, clientY: y } = event

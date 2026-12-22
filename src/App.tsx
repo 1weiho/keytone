@@ -1,19 +1,31 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { boards } from './layout.js'
-import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.js'
-import { Tabs, Gallery } from './Gallery.jsx'
-import { Specs, About, Choice } from './Specs.jsx'
-import { Icon, IconButton } from './ui.jsx'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
+import { boards } from './layout.ts'
+import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.ts'
+import { Tabs, Gallery } from './Gallery.tsx'
+import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
+import { Icon, IconButton, type IconName } from './ui.tsx'
+import type { Studio } from './studio.ts'
+import type { Timer, Toast } from './types.ts'
 
 const lights = ['Off', 'Ripple', 'Rainbow', 'Cool white']
-const views = [
+const views: [IconName, string][] = [
   ['cube', '3D view'],
   ['top', 'Top view'],
   ['side', 'Low angle'],
 ]
 const bars = [3, 5, 8, 5, 13, 23, 15, 7, 14, 26, 34, 20, 10, 16, 8, 18, 26, 13, 7, 11, 6, 4, 3]
 
-function Sound({ onInfo }) {
+function Sound({ onInfo }: { onInfo: () => void }) {
   const volume = useSyncExternalStore(subscribeVolume, getVolume)
   return (
     <div className="sound">
@@ -33,7 +45,7 @@ function Sound({ onInfo }) {
         max="100"
         value={volume * 100}
         aria-label="Volume"
-        style={{ '--v': volume * 100 + '%' }}
+        style={{ '--v': volume * 100 + '%' } as CSSProperties}
         onChange={(e) => {
           start()
           setVolume(+e.target.value / 100)
@@ -45,7 +57,17 @@ function Sound({ onInfo }) {
   )
 }
 
-function Tools({ studio, view, light, hologram, menu, toggle, toast }) {
+interface ToolsProps {
+  studio: Studio
+  view: number
+  light: number
+  hologram: boolean
+  menu: Menu
+  toggle: (name: Menu) => void
+  toast: Toast
+}
+
+function Tools({ studio, view, light, hologram, menu, toggle, toast }: ToolsProps) {
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     const sync = () => setExpanded(Boolean(document.fullscreenElement))
@@ -137,17 +159,17 @@ function Tools({ studio, view, light, hologram, menu, toggle, toast }) {
 }
 
 function Tooltip() {
-  const tip = useRef(null)
+  const tip = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const node = tip.current
-    let timer
+    const node = tip.current!
+    let timer: Timer | undefined
     function hide() {
       clearTimeout(timer)
       node.hidden = true
     }
-    function show(e) {
-      const button = e.target.closest('.tools>.icon,.sound .icon')
-      if (!button || button.contains(e.relatedTarget) || e.pointerType !== 'mouse') return
+    function show(e: PointerEvent) {
+      const button = (e.target as Element).closest<HTMLElement>('.tools>.icon,.sound .icon')
+      if (!button || button.contains(e.relatedTarget as Node | null) || e.pointerType !== 'mouse') return
       hide()
       timer = setTimeout(() => {
         const a = button.getBoundingClientRect()
@@ -158,8 +180,9 @@ function Tooltip() {
         node.style.top = (a.top > 100 ? a.top - 15 : a.bottom + 46) + 'px'
       }, 420)
     }
-    function leave(e) {
-      if (!e.target.closest('.icon')?.contains(e.relatedTarget)) hide()
+    function leave(e: PointerEvent) {
+      const button = (e.target as Element).closest('.icon')
+      if (!button?.contains(e.relatedTarget as Node | null)) hide()
     }
     document.addEventListener('pointerover', show)
     document.addEventListener('pointerout', leave)
@@ -174,9 +197,9 @@ function Tooltip() {
   return <div id="tip" ref={tip} hidden />
 }
 
-function useStudio(canvas, toast) {
-  const [studio, setStudio] = useState(null)
-  const [spec, setSpec] = useState(null)
+function useStudio(canvas: RefObject<HTMLCanvasElement | null>, toast: Toast) {
+  const [studio, setStudio] = useState<Studio | null>(null)
+  const [spec, setSpec] = useState<Selection | null>(null)
   const [recent, setRecent] = useState([0, 1, 2])
   const [light, setLight] = useState(1)
   const [hologram, setHologram] = useState(false)
@@ -184,14 +207,14 @@ function useStudio(canvas, toast) {
   const [view, setView] = useState(0)
   useEffect(() => {
     let active = true
-    let engine
+    let engine: Studio | undefined
     async function mount() {
       const [{ createStudio }] = await Promise.all([
-        import('./studio.js'),
+        import('./studio.ts'),
         document.fonts.load('550 38px Inter').catch(() => []),
       ])
       if (!active) return
-      engine = createStudio(canvas.current, {
+      engine = createStudio(canvas.current!, {
         toast,
         onPlaying: setPlaying,
         onLight: setLight,
@@ -218,14 +241,14 @@ function useStudio(canvas, toast) {
 }
 
 export default function App() {
-  const canvas = useRef(null)
-  const catalog = useRef(null)
-  const about = useRef(null)
-  const timer = useRef()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const catalog = useRef<HTMLDialogElement>(null)
+  const about = useRef<HTMLDialogElement>(null)
+  const timer = useRef<Timer>(undefined)
   const [message, setMessage] = useState('')
-  const [menu, setMenu] = useState(null)
-  const toggle = (name) => setMenu((old) => (old === name ? null : name))
-  const toast = useCallback((text, ms = 1300) => {
+  const [menu, setMenu] = useState<Menu>(null)
+  const toggle = (name: Menu) => setMenu((old) => (old === name ? null : name))
+  const toast = useCallback<Toast>((text, ms = 1300) => {
     clearTimeout(timer.current)
     setMessage(text)
     timer.current = setTimeout(() => setMessage(''), ms)
@@ -235,9 +258,9 @@ export default function App() {
   const demoLabel = playing ? 'Stop demo' : 'Play demo'
 
   const select = useCallback(
-    (i) => {
+    (i: number) => {
       setMenu(null)
-      studio.select(i)
+      studio?.select(i)
       const hash = '#' + boards[i].id
       if (location.hash !== hash) history.replaceState(null, '', hash)
     },
@@ -246,14 +269,14 @@ export default function App() {
 
   const openLibrary = useCallback(() => {
     setMenu(null)
-    studio.pause()
-    const dialog = catalog.current
+    studio?.pause()
+    const dialog = catalog.current!
     if (!dialog.open) dialog.showModal()
     if (matchMedia('(pointer:fine)').matches) {
-      const search = dialog.querySelector('input')
+      const search = dialog.querySelector('input')!
       search.focus({ preventScroll: true })
       search.select()
-    } else dialog.querySelector('#dismiss').focus({ preventScroll: true })
+    } else dialog.querySelector<HTMLElement>('#dismiss')!.focus({ preventScroll: true })
   }, [studio])
 
   useEffect(() => {
@@ -275,7 +298,7 @@ export default function App() {
 
   useEffect(() => {
     if (!menu) return
-    function escape(e) {
+    function escape(e: KeyboardEvent) {
       if (e.code === 'Escape') {
         e.preventDefault()
         setMenu(null)
@@ -285,11 +308,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', escape, true)
   }, [menu])
 
-  function dismiss(e) {
-    if (!e.target.closest('.popover,#sw,#size,#light')) setMenu(null)
+  function dismiss(e: ReactPointerEvent) {
+    if (!(e.target as Element).closest('.popover,#sw,#size,#light')) setMenu(null)
   }
-  function blurButton(e) {
-    if (e.detail) e.target.closest('button')?.blur()
+  function blurButton(e: ReactMouseEvent) {
+    if (e.detail) (e.target as Element).closest('button')?.blur()
   }
 
   return (
@@ -298,7 +321,7 @@ export default function App() {
         <div id="stage" aria-label="Interactive 3D keyboard. Click a key or type on your keyboard.">
           <canvas id="scene" ref={canvas} />
         </div>
-        {spec && (
+        {studio && spec && (
           <>
             <header>
               <div className="logo">
@@ -324,7 +347,7 @@ export default function App() {
                 onInfo={() => {
                   studio.pause()
                   setMenu(null)
-                  about.current.showModal()
+                  about.current!.showModal()
                 }}
               />
             </header>

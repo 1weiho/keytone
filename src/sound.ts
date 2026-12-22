@@ -1,13 +1,15 @@
-import { sliceRecording } from './sampler.js'
-const listeners = new Set()
-let ac,
-  output,
-  analyser,
-  meter,
+import { sliceRecording } from './sampler.ts'
+import type { KeyDef } from './types.ts'
+
+const listeners = new Set<() => void>()
+let ac: AudioContext | undefined,
+  output: GainNode | undefined,
+  analyser: AnalyserNode | undefined,
+  meter: HTMLElement | null = null,
   volume = 0.74,
   prev = 0.74,
   last = 0
-const amplitudes = {
+const amplitudes: Record<string, number> = {
   red: 1,
   brown: 0.99,
   blush: 0.39,
@@ -17,24 +19,30 @@ const amplitudes = {
   hh: 0.73,
   mx: 0.7,
 }
-const audio = {},
-  decoded = {}
-export function preload(name) {
-  if (decoded[name]) return decoded[name]
-  const raw = (audio[name] ??= fetch('audio/' + name + '.wav').then((r) => {
-    if (!r.ok) throw Error(r.status)
+const audio: Partial<Record<string, Promise<ArrayBuffer>>> = {},
+  decoded: Partial<Record<string, Promise<AudioBuffer>>> = {}
+function download(name: string) {
+  return (audio[name] ??= fetch('audio/' + name + '.wav').then((r) => {
+    if (!r.ok) throw Error(String(r.status))
     return r.arrayBuffer()
   }))
-  if (!ac) {
-    raw.catch(() => delete audio[name])
-    return raw
-  }
-  const buffer = (decoded[name] = raw.then((bytes) => ac.decodeAudioData(bytes)))
+}
+function decode(name: string, context: AudioContext) {
+  const known = decoded[name]
+  if (known) return known
+  const buffer = (decoded[name] = download(name).then((bytes) => context.decodeAudioData(bytes)))
   buffer.catch(() => {
     delete audio[name]
     delete decoded[name]
   })
   return buffer
+}
+// Before the first gesture there is no audio context, so only fetch the file.
+export function preload(name: string): Promise<unknown> {
+  if (ac) return decode(name, ac)
+  const raw = download(name)
+  raw.catch(() => delete audio[name])
+  return raw
 }
 export function start() {
   if (!ac) {
@@ -52,34 +60,37 @@ export function start() {
     output.connect(limit).connect(analyser).connect(ac.destination)
   }
   if (ac.state !== 'running') ac.resume()
+  return ac
 }
-export function setVolume(v) {
+export function setVolume(v: number) {
   volume = Math.min(1, Math.max(0, v))
   if (volume > 0) prev = volume
   for (const notify of listeners) notify()
-  if (output) output.gain.setTargetAtTime(volume, ac.currentTime, 0.008)
+  if (ac && output) output.gain.setTargetAtTime(volume, ac.currentTime, 0.008)
 }
 export const getVolume = () => volume
 export const mute = () => setVolume(volume ? 0 : prev)
-export function subscribeVolume(notify) {
+export function subscribeVolume(notify: () => void) {
   listeners.add(notify)
-  return () => listeners.delete(notify)
+  return () => {
+    listeners.delete(notify)
+  }
 }
 
-export function attachMeter(node) {
+export function attachMeter(node: HTMLElement | null) {
   meter = node
 }
 let animating = false
 const bins = new Uint8Array(128)
 function update() {
-  if (!meter) {
+  if (!meter || !analyser) {
     animating = false
     return
   }
   analyser.getByteFrequencyData(bins)
   const age = performance.now() - last
-  Array.from(meter.children).forEach((el, i) => {
-    const h = +el.dataset.h
+  Array.from(meter.children as HTMLCollectionOf<HTMLElement>).forEach((el, i) => {
+    const h = +el.dataset.h!
     el.style.height =
       (age > 310 ? h : 3 + (bins[1 + i * 2] * 0.15 + h * 0.38) * (1 - age / 420)) + 'px'
     el.style.background = age > 310 ? '' : '#192224'
@@ -87,10 +98,10 @@ function update() {
   if (age < 330) requestAnimationFrame(update)
   else animating = false
 }
-export async function sample(k, b, bank, up = false) {
+export async function sample(k: KeyDef, b: { width: number }, bank: string, up = false) {
   if (!volume) return
-  start()
-  const buffer = await preload(bank)
+  const context = start()
+  const buffer = await decode(bank, context)
   const hash = k.code.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 0) >>> 0
   const wide = k.w >= 1.7 || k.h > 1,
     space = k.code === 'Space'
@@ -101,9 +112,9 @@ export async function sample(k, b, bank, up = false) {
       : wide
         ? 12 + ((Math.random() * 2) | 0)
         : (hash + Math.floor(Math.random() * 3)) % 8
-  const node = ac.createBufferSource(),
-    gain = ac.createGain(),
-    pan = ac.createStereoPanner()
+  const node = context.createBufferSource(),
+    gain = context.createGain(),
+    pan = context.createStereoPanner()
   node.buffer = buffer
   node.playbackRate.value =
     (space ? 0.9 : wide ? 0.952 : 1) +
@@ -113,7 +124,7 @@ export async function sample(k, b, bank, up = false) {
   gain.gain.value =
     (amplitudes[bank] ?? 0.83) * (up ? 0.32 : space ? 1.06 : 0.9) * (0.94 + Math.random() * 0.11)
   pan.pan.value = (k.x / b.width) * 0.8
-  node.connect(gain).connect(pan).connect(output)
+  node.connect(gain).connect(pan).connect(output!)
   node.start(0, index * 0.1, 0.096)
   last = performance.now()
   if (!animating) {
@@ -122,12 +133,12 @@ export async function sample(k, b, bank, up = false) {
   }
 }
 
-export async function importBank(file, id) {
-  start()
+export async function importBank(file: File, id: string) {
+  const context = start()
   if (file.size > 24000000) throw Error('Choose a recording up to 24 MB.')
-  let buf
+  let buf: AudioBuffer
   try {
-    buf = await ac.decodeAudioData(await file.arrayBuffer())
+    buf = await context.decodeAudioData(await file.arrayBuffer())
   } catch {
     throw Error('Could not read the audio. Try a WAV or MP3 file.')
   }
@@ -135,7 +146,7 @@ export async function importBank(file, id) {
     buf.getChannelData(0).subarray(0, buf.sampleRate * 45),
     buf.sampleRate,
   )
-  const samples = ac.createBuffer(1, data.length, buf.sampleRate)
+  const samples = context.createBuffer(1, data.length, buf.sampleRate)
   samples.copyToChannel(data, 0)
   decoded[id] = Promise.resolve(samples)
   amplitudes[id] = 0.74

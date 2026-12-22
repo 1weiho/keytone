@@ -1,8 +1,16 @@
-import { useRef } from 'react'
-import { banks } from './layout.js'
-import { Icon, IconButton, closeOnBackdrop } from './ui.jsx'
+import { useRef, type ReactNode, type RefObject } from 'react'
+import { banks } from './layout.ts'
+import { Icon, IconButton, closeOnBackdrop } from './ui.tsx'
+import type { Studio } from './studio.ts'
+import type { Spec } from './types.ts'
 
-function Link({ href, children }) {
+export type Menu = 'light' | 'size' | 'sound' | null
+export interface Selection {
+  board: Spec
+  bank: string
+}
+
+function Link({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener">
       {children}
@@ -18,13 +26,13 @@ function ProRecording() {
   )
 }
 
-function Recording({ bank }) {
+function Recording({ bank }: { bank: string }) {
   if (bank.startsWith('custom'))
     return 'This recording stays on your device and clears when you reload.'
   return <Link href={banks[bank][4]}>{banks[bank][3]}</Link>
 }
 
-function Description({ board, bank }) {
+function Description({ board, bank }: Selection) {
   const note = bank.startsWith('custom')
     ? ''
     : board.idx === 2
@@ -53,7 +61,7 @@ function Description({ board, bank }) {
   )
 }
 
-function Swatch({ id }) {
+function Swatch({ id }: { id: string }) {
   const [name, , color] = banks[id]
   return (
     <>
@@ -63,7 +71,13 @@ function Swatch({ id }) {
   )
 }
 
-export function Choice({ selected, onClick, children }) {
+interface ChoiceProps {
+  selected?: boolean
+  onClick: () => void
+  children: ReactNode
+}
+
+export function Choice({ selected, onClick, children }: ChoiceProps) {
   return (
     <button className={selected ? 'selected' : ''} onClick={onClick}>
       {children}
@@ -72,8 +86,14 @@ export function Choice({ selected, onClick, children }) {
   )
 }
 
-export function Specs({ board, bank, studio, menu, toggle }) {
-  const file = useRef(null)
+interface SpecsProps extends Selection {
+  studio: Studio
+  menu: Menu
+  toggle: (name: Menu) => void
+}
+
+export function Specs({ board, bank, studio, menu, toggle }: SpecsProps) {
+  const file = useRef<HTMLInputElement>(null)
   const title = board.brand + ' ' + board.name
   const fit = board.idx === 2
   return (
@@ -85,7 +105,7 @@ export function Specs({ board, bank, studio, menu, toggle }) {
         ref={file}
         hidden
         onChange={(e) => {
-          studio.importRecording(e.target.files[0])
+          studio.importRecording(e.target.files?.[0])
           e.target.value = ''
         }}
       />
@@ -149,7 +169,7 @@ export function Specs({ board, bank, studio, menu, toggle }) {
           ))}
           <Choice
             onClick={() => {
-              file.current.click()
+              file.current!.click()
               toggle(null)
             }}
           >
@@ -162,7 +182,11 @@ export function Specs({ board, bank, studio, menu, toggle }) {
   )
 }
 
-export function About({ dialog, board, bank }) {
+interface AboutProps extends Selection {
+  dialog: RefObject<HTMLDialogElement | null>
+}
+
+export function About({ dialog, board, bank }: AboutProps) {
   const note =
     board.idx === 2
       ? 'Both layouts use the One 3 SF as a close match.'
@@ -181,7 +205,7 @@ export function About({ dialog, board, bank }) {
           name="close"
           label="Close guide"
           id="close"
-          onClick={() => dialog.current.close()}
+          onClick={() => dialog.current!.close()}
         />
       </div>
       <div className="instructions">

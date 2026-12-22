@@ -1,4 +1,4 @@
-export const reviews={
+export const reviews:Record<string,string>={
  "akko": "https://www.computerbase.de/artikel/tastaturen/akko-3068plus-test.81718/",
  "apex": "https://www.computerbase.de/artikel/tastaturen/steelseries-apex-pro-test.69386/",
  "azoth": "https://www.computerbase.de/artikel/tastaturen/asus-rog-azoth-test.82830/",

@@ -4,9 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node tests/verify.mjs"
+    "typecheck": "tsc",
+    "test": "node tests/verify.ts"
   },
   "dependencies": {
     "react": "^19.2.0",
@@ -14,7 +15,12 @@
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "0.180.0",
     "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "^7.1.2",
     "vite": "^8.0.0"
   }
 }
