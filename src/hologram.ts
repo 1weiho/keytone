@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { night } from './lighting.ts'
 import type { KeyDef, Layout, Point } from './types.ts'
 
 interface Glyph {
@@ -35,6 +36,7 @@ const DENSITY = 10,
   STRIKE_MS = 460
 const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 const INK = '#057783',
+  NIGHT_INK = '#a6f6fb',
   GLOW = '#12d3dc'
 
 const clamp = (v: number, a = 0, z = 1) => Math.min(z, Math.max(a, v))
@@ -135,7 +137,10 @@ export function createHologram({ instant = false } = {}) {
     switchedAt = 0,
     struckAt = -Infinity,
     rowAt = -Infinity,
-    stale = false
+    stale = false,
+    drawnNight = 0
+  const inkColor = new T.Color(),
+    nightInk = new T.Color(NIGHT_INK)
   const since = (now: number, at: number) => (instant ? Infinity : Math.max(0, now - at))
 
   function toggle(value: boolean) {
@@ -214,7 +219,8 @@ export function createHologram({ instant = false } = {}) {
       c.fillRect(0, y - 5, WIDTH, 10)
     }
 
-    ink.fillStyle = ink.strokeStyle = INK
+    ink.fillStyle = ink.strokeStyle =
+      '#' + inkColor.set(INK).lerp(nightInk, night.value).getHexString()
     if (transcript.empty && transcript.rows.length === 1) {
       ink.globalAlpha = 0.5
       ink.textBaseline = 'middle'
@@ -270,7 +276,8 @@ export function createHologram({ instant = false } = {}) {
   // Advances the animation. Returns true while there is something new to render.
   function step(now: number) {
     const goal = on ? 1 : 0
-    if (!stale) return false
+    if (!stale && drawnNight === night.value) return false
+    drawnNight = night.value
     const progress = clamp(since(now, switchedAt) / POWER_MS)
     power = progress < 1 ? from + (goal - from) * easeOut(progress) : goal
     const busy = progress < 1 || since(now, struckAt) < STRIKE_MS

@@ -1,5 +1,5 @@
 import {trim,drawTrim,strips} from './trim.ts'
-import {lighting} from './lighting.ts'
+import {lighting,night} from './lighting.ts'
 import * as T from 'three'
 import {legend} from './legends.ts'
 import type {BuiltBoard,Cell,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,PaintMaterial,PaintUniforms,Zone} from './types.ts'
@@ -65,7 +65,7 @@ const paintFragment=`
  varying float occ;
  varying vec2 st;
  uniform vec3 base,lit;
- uniform float metal,mark,glow,pressure,hovering,shine,sheer,led;
+ uniform float metal,mark,glow,pressure,hovering,shine,sheer,led,emit,night;
  uniform sampler2D label;
  #ifdef WASH
  uniform vec3 wash[8];
@@ -92,11 +92,14 @@ const paintFragment=`
   diffuse+=N.y*(-.042*dish-.016+ .018*cos((st.x-.5)*5.));
  }
  float env=smoothstep(-.18,.06,R.y)*.18+.31*pow(max(0.,dot(R,normalize(vec3(-.78,.6,.1)))),12.)+.27*smoothstep(.62,.83,R.y);
- float ink=0.;
+ float ink=0.,pale=0.,bleed=0.;
  vec3 pigment=base;
  if(mark>.5&&N.y>.62){
   vec4 l=texture2D(label,st);
   pigment=mix(pigment,l.rgb,l.a);ink=l.a;
+  pale=l.a*smoothstep(.3,.6,dot(l.rgb,vec3(.333)));
+  // A blurred mip level of the legend gives its glow on the cap.
+  bleed=texture2D(label,st,3.2).a;
  }
  vec3 color=pigment*diffuse+vec3(.043,.045,.05)*soft+vec3(.14)*rim+vec3(.1,.11,.13)*edge;
  color=mix(color,pigment*(.62+.18*nl+.68*env)+.05*edge+.09*soft,metal);
@@ -109,29 +112,35 @@ const paintFragment=`
   color+=.115*exp(-169.*(facing-.832)*(facing-.832))*occ;
   color+=.025*abs(N.x)*occ;
  }
+ // At night only faint moonlight is left, and lit parts stand out against it.
+ vec3 dusk=color*vec3(.2,.225,.28)+vec3(.05,.066,.1)*(.1+edge+rim)*occ;
+ // Keep light legends readable. Dark ones already stand out on pale caps.
+ dusk*=1.+1.2*pale;
+ color=mix(color,mix(dusk,base*1.05+.1,emit),night);
  #ifdef WASH
  // The case and its lettering take their color from the nearest part of the effect.
  vec3 zone=washed();
  float power=max(zone.r,max(zone.g,zone.b));
  zone/=max(power,.001);
- color=mix(color,zone*(.3+.7*color),power*sheer);
+ color=mix(color,zone*(.3+.25*night+.7*color),power*sheer);
  color=mix(color,zone*.84+.16,power*shine*ink);
  #else
- color+=lit*glow*(.018+.37*pow(max(0.,1.-occ),1.13)+.065*(1.-max(0.,N.y)));
- color=mix(color,lit*(.3+.7*color),sheer*(.4+.6*(1.-max(0.,N.y))));
+ color+=mix(lit,vec3(1.),.16*night)*glow*(1.+2.8*night)*(.018*(1.-night)+.37*pow(max(0.,1.-occ),1.13)+.065*(1.-max(0.,N.y)));
+ color=mix(color,lit*(.3+.25*night+.7*color),sheer*(.4+.6*(1.-max(0.,N.y))));
  // Legends are brightest right above the LED.
  float away=led<0.?1.-st.y:st.y;
- color=mix(color,lit*.84+.16,ink*shine*(1.-.55*abs(led)*smoothstep(.25,.85,away)));
+ color=mix(color,mix(lit,vec3(1.),.16+.16*night),ink*shine*(1.-.55*abs(led)*smoothstep(.25,.85,away)));
+ color+=lit*bleed*(1.-ink)*shine*night*.32;
  #endif
  color+=vec3(.006,.024,.028)*hovering;
  color=mix(color,color*.82+lit*.065*min(1.,glow+shine),pressure);
- color+=(hash(gl_FragCoord.xy)-.5)*(.018+.022*metal);
+ color+=(hash(gl_FragCoord.xy)-.5)*(.018+.022*metal)*(1.-.65*night);
  gl_FragColor=vec4(color,1.);
  }`
 function paint(color:string,metal=0,canvas:HTMLCanvasElement|null=null){
  const label=canvas?new T.CanvasTexture(canvas):null
  if(label){label.anisotropy=6;label.minFilter=T.LinearMipmapLinearFilter;label.magFilter=T.LinearFilter}
- const uniforms:PaintUniforms={base:{value:col(color)},lit:{value:col('#32e7cf')},metal:{value:metal},mark:{value:label?1:0},label:{value:label},glow:{value:0},hovering:{value:0},pressure:{value:0},shine:{value:0},sheer:{value:0},led:{value:0}}
+ const uniforms:PaintUniforms={base:{value:col(color)},lit:{value:col('#32e7cf')},metal:{value:metal},mark:{value:label?1:0},label:{value:label},glow:{value:0},hovering:{value:0},pressure:{value:0},shine:{value:0},sheer:{value:0},led:{value:0},emit:{value:0},night}
  return new T.ShaderMaterial({uniforms,vertexShader:paintVertex,fragmentShader:paintFragment}) as PaintMaterial
 }
 function housing(parent:T.Object3D,w:number,d:number,h:number,r:number,b:number,color:string,met:number,x:number,y:number,z:number){
@@ -149,9 +158,9 @@ function cylinder(p:T.Object3D,rt:number,rb:number,h:number,clr:string,x:number,
 }
 function floorShadow(parent:T.Object3D,b:Layout){
  const w=b.width,d=b.depth
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)}},
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)},night},
  vertexShader:`varying vec2 point;void main(){point=position.xy*vec2(1.,-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 point;uniform vec2 halfSize;
+ fragmentShader:`varying vec2 point;uniform vec2 halfSize;uniform float night;
  float sd(vec2 p, float r){vec2 q=abs(p)-halfSize+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
  void main(){
  float t=clamp(.53-.5*point.y/halfSize.y,0.,1.);
@@ -159,7 +168,7 @@ function floorShadow(parent:T.Object3D,b:Layout){
  float b=1.-smoothstep(-13.,14.+t*8.,sd(point-vec2(3.2,3.),6.));
  float c=1.-smoothstep(-29.,33.,sd(point-vec2(9.,8.),11.));
  float d=1.-smoothstep(-46.,65.,sd(point-vec2(13.,14.),18.));
- gl_FragColor=vec4(.092,.102,.124,(.36-.14*t)*a+.181*b+.125*c+.067*d);
+ gl_FragColor=vec4(mix(vec3(.092,.102,.124),vec3(.01,.013,.02),night),((.36-.14*t)*a+.181*b+.125*c+.067*d)*(1.+.3*night));
  }`})
  const shadow=mesh(parent,new T.PlaneGeometry(w+210,d+200),mat)
  shadow.rotation.x=-PI/2;shadow.renderOrder=-1
@@ -183,9 +192,9 @@ function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
 // Light on the desk, colored by the nearest of 16 points around the case.
 function desk(parent:T.Object3D,b:Layout,colors:Float32Array,strength:number){
  const {width:w,depth:d}=b
- const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)},ring:{value:colors},strength:{value:strength}},
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{halfSize:{value:new T.Vector2(w/2,d/2)},ring:{value:colors},strength:{value:strength},night},
  vertexShader:`varying vec2 point;void main(){point=position.xy*vec2(1.,-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 point;uniform vec2 halfSize;uniform vec3 ring[16];uniform float strength;
+ fragmentShader:`varying vec2 point;uniform vec2 halfSize;uniform vec3 ring[16];uniform float strength,night;
  void main(){
  vec2 q=abs(point)-halfSize+8.;
  float d=length(max(q,0.))+min(max(q.x,q.y),0.)-8.;
@@ -194,16 +203,16 @@ function desk(parent:T.Object3D,b:Layout,colors:Float32Array,strength:number){
  int i=int(floor(a))%16;
  vec3 c=mix(ring[i],ring[(i+1)%16],fract(a));
  float m=max(c.r,max(c.g,c.b));
- float t=exp(-max(0.,d+3.)/24.)*(1.-smoothstep(55.,95.,d));
- gl_FragColor=vec4(c/max(m,.001),m*t*strength);
+ float t=exp(-max(0.,d+3.)/mix(24.,31.,night))*(1.-smoothstep(55.,95.,d));
+ gl_FragColor=vec4(c/max(m,.001),min(1.,m*t*strength*(1.+.6*night)));
  }`})
  const glow=mesh(parent,new T.PlaneGeometry(w+200,d+200),mat,0,.05,0)
  glow.rotation.x=-PI/2;glow.renderOrder=-.5
 }
 function halo(parent:T.Object3D,k:KeyDef,y:number,led:number){
- const uniforms:HaloUniforms={clr:{value:col('#27ffd7')},amount:{value:0},side:{value:led}}
+ const uniforms:HaloUniforms={clr:{value:col('#27ffd7')},amount:{value:0},side:{value:led},night}
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 v;uniform float amount,side;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));t*=1.-.45*abs(side)+.9*side*(.5-v.y);gl_FragColor=vec4(clr,t*amount);}`}) as HaloMaterial
+ fragmentShader:`varying vec2 v;uniform float amount,side,night;uniform vec3 clr;void main(){vec2 a=abs(v-.5);float t=1.-smoothstep(.28,.50,max(a.x,a.y));t*=1.-.45*abs(side)+.9*side*(.5-v.y);gl_FragColor=vec4(mix(clr,vec3(1.),.22*night),min(1.,t*amount*(1.+.9*night)));}`}) as HaloMaterial
  const m=mesh(parent,new T.PlaneGeometry(19*k.w+5,19*k.h+5),mat,k.x,y,k.z)
  m.rotation.x=-PI/2;return m
 }
@@ -312,7 +321,7 @@ export function dispose(root:T.Object3D){
   if(!(m instanceof T.Mesh))return
   const {geometry,material}=m as T.Mesh<T.BufferGeometry,T.Material>
   geometry.dispose()
-  if(material instanceof T.ShaderMaterial)material.uniforms.label?.value?.dispose()
+  if(material instanceof T.ShaderMaterial)for(const name of ['label','haze'])material.uniforms[name]?.value?.dispose()
   material.dispose()
  })
 }

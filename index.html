@@ -8,6 +8,13 @@
       name="description"
       content="Explore 29 keyboards in 3D. Search by layout or switch, type or tap to try the keys, and compare 33 sound samples."
     />
+    <script>
+      // Set the scene before the first paint. The key matches src/scene.ts.
+      try {
+        if (localStorage.getItem('keytone-scene') === 'night')
+          document.documentElement.dataset.scene = 'night'
+      } catch {}
+    </script>
     <title>Keytone — 3D Keyboard Tester</title>
     <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/audio/red.wav" as="fetch" crossorigin />

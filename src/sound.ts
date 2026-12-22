@@ -94,7 +94,7 @@ function update() {
     // Silent bars fall back to the flat height in style.css.
     el.style.height =
       age > 310 ? '' : 3 + (bins[1 + i * 2] * 0.15 + h * 0.38) * (1 - age / 420) + 'px'
-    el.style.background = age > 310 ? '' : '#192224'
+    el.style.background = age > 310 ? '' : 'var(--ink)'
   })
   if (age < 330) requestAnimationFrame(update)
   else animating = false

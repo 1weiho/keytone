@@ -92,7 +92,7 @@ a{color:#1d514a;text-underline-offset:3px}
  .sound{gap:7px}#volume{width:70px}
  footer{bottom:calc(env(safe-area-inset-bottom) + 24px);grid-template-columns:1fr auto;row-gap:27px}
  .tools{grid-area:2/1/3/3;justify-self:center;gap:3px;padding:6px}
- .tools .icon{width:clamp(31px,9.4vw,42px);height:42px}.tools .sep{margin:0 3px}.tools svg{width:21px}
+ .tools .icon{width:clamp(30px,9.4vw,42px);height:42px}.tools .sep{margin:0 3px}.tools svg{width:21px}
  .spec{grid-area:1/1;max-width:100%}
  .listen{grid-area:1/2}
  h1{font-size:clamp(22px,6.1vw,30px)}
@@ -181,10 +181,10 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
 #choices button{white-space:normal;text-align:left}
 #choices .swatch,#choices svg{flex:none}
 #choices small{max-width:44%;line-height:1.35}
-#model{max-width:calc(46vw - 187px);text-wrap:balance}
+#model{max-width:calc(46vw - 210px);text-wrap:balance}
 #model.long{font-size:clamp(21px,2vw,36px)}
 #model.medium{font-size:clamp(23px,2.28vw,42px)}
-.sub{flex-wrap:wrap;max-width:calc(46vw - 181px)}
+.sub{flex-wrap:wrap;max-width:calc(46vw - 204px)}
 #sw{max-width:100%;white-space:normal;text-align:left}
 #sw i{flex:none}
 @media(hover:hover){
@@ -199,7 +199,7 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  #brands{width:168px;padding:14px 9px}
  nav button:not(#library) span{display:none}
  nav img{width:58px}
- #model,.sub{max-width:calc(46vw - 155px)}
+ #model,.sub{max-width:calc(46vw - 174px)}
 }
 @media(max-width:800px){
  #cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -210,7 +210,7 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  #brands em{margin-left:0}
  nav img{width:48px}
  #model,#model.medium,#model.long{font-size:22px}
- #model,.sub{max-width:calc(46vw - 140px)}
+ #model,.sub{max-width:calc(46vw - 158px)}
 }
 @media(max-width:720px) and (orientation:portrait){
  #model{font-size:clamp(20px,6.2vw,30px)}
@@ -252,11 +252,11 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
  .find{max-width:none;height:32px}
  #cards{grid-template-columns:repeat(3,minmax(0,1fr))}
  #results{padding:11px 16px}
- #model,.sub{max-width:calc(46vw - 135px)}
+ #model,.sub{max-width:calc(46vw - 153px)}
 }
 @media(max-width:680px) and (orientation:landscape){
  #model,#model.long,#model.medium{font-size:15px}
- #model,.sub{max-width:calc(46vw - 120px)}
+ #model,.sub{max-width:calc(46vw - 136px)}
  .toolbar{display:block}
  #filters{margin-top:6px}
  #library{padding:0 6px}#filters button{padding:6px 7px;font-size:11.5px}

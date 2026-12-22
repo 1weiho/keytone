@@ -1,0 +1,63 @@
+/* Night scene. Overrides for style.css, plus the room itself, which fades with the 3D lighting. */
+#room:before{content:"";position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .6s ease-in-out;background:radial-gradient(ellipse 78% 72% at 50% 52%,#1c212b 0%,#12151c 46%,#090b10 100%)}
+[data-scene=night] #room:before{opacity:1}
+[data-scene=night]{--ink:#eceff4;--muted:#969da8;color-scheme:dark;background:#0b0d12}
+[data-scene=night] :is(button,a,input):focus-visible{outline-color:#5fd6c3}
+nav,.tools,.sub{transition:color .4s,background .4s,border-color .4s,box-shadow .4s}
+@media(prefers-reduced-motion:reduce){#room:before{transition:none}}
+
+[data-scene=night] .icon{color:#c3c9d3}
+[data-scene=night] #library{color:#c3c9d3}
+[data-scene=night] .sep{background:#ffffff1c}
+[data-scene=night] nav{background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff0f,inset 0 1px 2px #0004}
+[data-scene=night] nav button{color:#9ba2ae}
+[data-scene=night] nav button[aria-pressed=true]{color:#f3f5f8;background:linear-gradient(#ffffff21,#ffffff17);box-shadow:inset 0 0 0 1px #ffffff14,0 2px 6px #0005}
+[data-scene=night] nav img{mix-blend-mode:normal;filter:brightness(.72)}
+[data-scene=night] nav button[aria-pressed=true] img{filter:brightness(.88)}
+[data-scene=night] #library em{background:#ffffff17;color:#c3c9d3}
+[data-scene=night] #volume{background-image:linear-gradient(to right,#d9dee6 var(--v,74%),#ffffff26 var(--v,74%))}
+[data-scene=night] #volume::-webkit-slider-thumb{background:#eceff4}
+[data-scene=night] #volume::-moz-range-thumb{background:#eceff4}
+
+[data-scene=night] .sub{color:#a0a7b2}
+[data-scene=night] .sub .dot{color:#646b77}
+[data-scene=night] #similar{border-color:#ffffff26}
+[data-scene=night] .touchHint{color:#8b929e}
+[data-scene=night] .tools{background:#181b22d9;border-color:#ffffff12;box-shadow:0 12px 34px #0006,0 2px 6px #0004,inset 0 1px 0 #ffffff0a}
+[data-scene=night] .tools [aria-pressed=true]{background:#eceff4;color:#14171c;box-shadow:0 2px 6px #0005}
+[data-scene=night] #light.on{background:linear-gradient(140deg,#1f5f55,#2f4a80 52%,#5e3c78);color:#f3f6fb}
+[data-scene=night] #hologram[aria-pressed=true]{background:linear-gradient(140deg,#155763,#135249);color:#b9f7fa;box-shadow:none}
+[data-scene=night] #night[aria-pressed=true]{background:linear-gradient(140deg,#3a4272,#2b3157);color:#ffe9b3;box-shadow:inset 0 0 0 1px #ffffff14}
+[data-scene=night] #play{background:#eceff4;color:#14171c;box-shadow:0 6px 18px #0006}
+[data-scene=night] #meter i{background:#8b93a0}
+
+[data-scene=night] .popover{background:#1a1d25f5;box-shadow:inset 0 0 0 1px #ffffff12,0 18px 50px #0008,0 2px 8px #0005}
+[data-scene=night] .popover button.selected{background:#ffffff14}
+[data-scene=night] .popover :is(button small,.desc){color:#969da8}
+[data-scene=night] :is(#toast,#tip){background:#2a2f3a;box-shadow:inset 0 0 0 1px #ffffff12,0 4px 14px #0006}
+
+[data-scene=night] :is(dialog,#catalog){background:#15181f;box-shadow:inset 0 0 0 1px #ffffff12,0 28px 90px #000a}
+[data-scene=night] dialog::backdrop{background:#05070bb0}
+[data-scene=night] a{color:#7fdccb}
+[data-scene=night] :is(.instructions p,.sources p){color:#b4bac5}
+[data-scene=night] .sources{border-color:#ffffff17}
+[data-scene=night] .footnote{color:#8b929e}
+[data-scene=night] :is(.toolbar,#brands,.group h3){border-color:#ffffff12}
+[data-scene=night] :is(#close,#dismiss,.find,#filters button,.hear){background:#ffffff12;color:#b4bac5}
+[data-scene=night] .find:focus-within{box-shadow:0 0 0 1.5px #ffffff4d}
+[data-scene=night] :is(#filters [aria-pressed=true],.hear.listening){background:#eceff4;color:#14171c}
+[data-scene=night] #cards .hear.failed{color:#ff8f78}
+[data-scene=night] #brands button{color:#a7aeb9}
+[data-scene=night] #brands i{background:#5fd6c3}
+[data-scene=night] #brands [aria-pressed=true]{background:#ffffff17;color:#f3f5f8}
+[data-scene=night] :is(#matches,#brands em,.group h3 em,.summary small,.switch){color:#8f96a2}
+[data-scene=night] .shot{filter:brightness(.8)}
+[data-scene=night] .chosen .shot{filter:none;box-shadow:none;outline:2px solid #eceff4;outline-offset:2px}
+@media(hover:hover){
+ [data-scene=night] :is(nav button:not([aria-pressed=true]),.icon:not([aria-pressed=true]):not(.on),.popover button):hover{background:#ffffff12}
+ [data-scene=night] .sub button:enabled:hover{color:#fff}
+ [data-scene=night] #play:hover{background:#fff}
+ [data-scene=night] #brands button:hover:not([aria-pressed=true]){background:#ffffff0d;color:#eceff4}
+ [data-scene=night] :is(#filters button:not([aria-pressed=true]),#dismiss,.hear:not(.listening)):hover{background:#ffffff21;color:#f3f5f8}
+ [data-scene=night] .choose:hover .shot{background:#f2f3f3;filter:brightness(.92)}
+}

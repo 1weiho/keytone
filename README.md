@@ -1,6 +1,6 @@
 # Keytone
 
-Keytone is a 3D keyboard playground for the browser. Pick from 29 keyboards, type or click to hear them, and compare 33 sound banks. Built with Vite, React, TypeScript, Three.js, and Web Audio.
+Keytone is a 3D keyboard playground for the browser. Pick from 29 keyboards, type or click to hear them, and compare 33 sound banks. Switch to the night scene to see the backlight glow. Built with Vite, React, TypeScript, Three.js, and Web Audio.
 
 ![Keytone showing a white NuPhy Air75 V3 in 3D, with keyboard tabs above and view, backlight, and demo controls below](docs/keytone.webp)
 
@@ -23,6 +23,7 @@ Add `#library` to the URL to open the gallery, or a model ID such as `#air75` to
 
 - `src/App.tsx`, `src/Gallery.tsx`, `src/Specs.tsx`: interface
 - `src/studio.ts`, `src/model.ts`: 3D scene and keyboard models, with a Canvas fallback in `src/software.ts`
+- `src/lighting.ts`, `src/haze.ts`, `src/night.css`: backlight effects and the night scene
 - `src/layout.ts`, `src/collection.ts`: keyboard definitions, layouts, and sound mappings
 - `src/sound.ts`, `src/sampler.ts`: playback and recording import
 - `public/`: audio samples, previews, fonts, and licenses

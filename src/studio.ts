@@ -3,7 +3,8 @@ import { layout, banks, boards } from './layout.ts'
 import { build, dispose } from './model.ts'
 import { software } from './software.ts'
 import { createHologram } from './hologram.ts'
-import { HIT_LIFE, ambient, barGlow, glow, lighting } from './lighting.ts'
+import { createHaze } from './haze.ts'
+import { HIT_LIFE, ambient, barGlow, glow, lighting, night } from './lighting.ts'
 import type { Effect, Lighting, Moment, Tint } from './lighting.ts'
 import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.ts'
 import type { BuiltBoard, Key, Layout, Spec, Timer, Toast, Zone } from './types.ts'
@@ -65,6 +66,7 @@ export function createStudio(
   scene.add(hologram.mesh)
   // The first five are unset until the first select().
   let obj!: BuiltBoard,
+    haze: ReturnType<typeof createHaze> | undefined,
     lamps!: Lighting,
     b!: Layout<Key>,
     byCode!: Map<string, Key>,
@@ -82,6 +84,7 @@ export function createStudio(
     py = 0,
     view = 0,
     target: { t: number; a: Pose; z: Pose } | null = null,
+    nightfall: { t: number; a: number; z: number } | null = null,
     hov: Key | null | undefined = null,
     raf = 0,
     tick = 0,
@@ -193,6 +196,9 @@ export function createStudio(
     const goal = Number(awake(t))
     near = easeOff ? goal : clamp(near + Math.sign(goal - near) * dt * 2.4, 0, 1)
     if (Math.abs(goal - near) < 0.02) near = goal
+    const hazy = haze && night.value > 0 ? haze : null
+    if (haze) haze.mesh.visible = Boolean(hazy)
+    hazy?.clear()
     for (const k of b.list) {
       const u = k.mat.uniforms,
         hu = k.halo.material.uniforms
@@ -212,12 +218,17 @@ export function createStudio(
       hu.clr.value.copy(u.lit.value)
       k.halo.visible = hu.amount.value > 0.001
       if (k.wheel) k.wheel.rotation.y = knobAngle
+      const level = Math.max(u.glow.value, u.shine.value * 0.45, u.sheer.value)
+      hazy?.add(footprint(k), tint.r, tint.g, tint.b, level)
     }
     for (const cell of obj.cells) {
       if (e) barGlow(e, cell, moment, tint)
       const v = e ? tint.v * near : 0,
         off = shades.get(cell.off) ?? new T.Color(cell.off).convertLinearToSRGB()
       shades.set(cell.off, off)
+      cell.mat.uniforms.emit.value = v
+      // Bars are thin but bright, so they count for more than their area.
+      hazy?.add(cell, tint.r, tint.g, tint.b, v * 4)
       cell.mat.uniforms.base.value.setRGB(
         off.r + (tint.r - off.r) * v,
         off.g + (tint.g - off.g) * v,
@@ -226,6 +237,14 @@ export function createStudio(
     }
     fill(obj.aura, e)
     fill(obj.wash, e)
+    hazy?.commit()
+  }
+  // Keys measure their size in key units, the haze in model units.
+  const footprints = new WeakMap<Key, { x: number; z: number; w: number; h: number }>()
+  function footprint(k: Key) {
+    let area = footprints.get(k)
+    if (!area) footprints.set(k, (area = { x: k.x, z: k.z, w: k.w * 19, h: k.h * 19 }))
+    return area
   }
   const shades = new Map<string, T.Color>()
   // Whether the light still changes without new input.
@@ -250,6 +269,13 @@ export function createStudio(
       const k = 1 - Math.pow(1 - clamp((t - from) / 360, 0, 1), 4)
       ;[yaw, pitch, zoom, px, py] = a.map((v, i) => v + (z[i] - v) * k)
       if (k >= 1) target = null
+      animate = dirty = true
+    }
+    if (nightfall) {
+      const { t: from, a, z } = nightfall
+      const k = clamp((t - from) / 600, 0, 1)
+      night.value = a + (z - a) * k * k * (3 - 2 * k)
+      if (k >= 1) nightfall = null
       animate = dirty = true
     }
     if (b) {
@@ -369,6 +395,10 @@ export function createStudio(
     if (banks['custom' + i]) next.banks.push('custom' + i)
     obj = build(next)
     b = obj.b
+    if (renderer) {
+      haze = createHaze(b)
+      obj.board.add(haze.mesh)
+    }
     lamps = lighting[b.id]
     moment.hits = []
     moment.energy = 0
@@ -683,6 +713,17 @@ export function createStudio(
     update()
   }
 
+  function setNight(on: boolean) {
+    const goal = Number(on)
+    // The first scene appears at once. The Canvas renderer would have to redraw every key per frame.
+    if (!b || easeOff || !renderer) {
+      nightfall = null
+      night.value = goal
+    } else nightfall = { t: performance.now(), a: night.value, z: goal }
+    wake()
+    update()
+  }
+
   listen(window, 'resize', size)
   size()
 
@@ -711,6 +752,7 @@ export function createStudio(
     reset,
     setLight,
     setHologram,
+    setNight,
     demo,
     pause,
     destroy,

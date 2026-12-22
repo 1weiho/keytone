@@ -119,6 +119,8 @@ export interface Moment {
 }
 
 export const HIT_LIFE = 1200
+// How dark the room is, from 0 for day to 1 for night. Every material shares this uniform.
+export const night = { value: 0 }
 const { PI, abs, floor, hypot, max, min, sin } = Math
 const fract = (v: number) => v - floor(v)
 const hash = (a: number, b: number) => fract(sin(a * 12.9898 + b * 78.233) * 43758.5453)

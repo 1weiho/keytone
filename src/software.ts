@@ -1,5 +1,5 @@
 import {trim,drawTrim} from './trim.ts'
-import {lighting} from './lighting.ts'
+import {lighting,night} from './lighting.ts'
 import {Matrix4,LinearSRGBColorSpace,type Object3D,type PerspectiveCamera} from 'three'
 import type {BuiltBoard,Key,Layout,Point} from './types.ts'
 type Paint=string|CanvasGradient
@@ -59,6 +59,12 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  function shadow(p:Path2D,color:string,blur:number,dx=0,dy=0){
   c.save();c.shadowColor=color;c.shadowBlur=blur*scale*dpr;c.shadowOffsetX=dx*scale*dpr;c.shadowOffsetY=dy*scale*dpr
   c.shadowOffsetX+=W*dpr*3;c.translate(-W*3,0);fill(p,'#14171a');c.restore()
+ }
+ // Darken what is already on a canvas, before any light goes on top.
+ function dusk(c:CanvasRenderingContext2D){
+  if(!night.value)return
+  c.save();c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-atop'
+  c.fillStyle='rgba(6,9,16,'+.8*night.value+')';c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore()
  }
  function box(x:number,y:number,z:number,w:number,h:number,r:number,col:Paint){fill(rr(x,y,z,w,h,r),col)}
  function setup(b:Layout<Key>){
@@ -198,14 +204,17 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  // Isolate the projected caps so normal typing only redraws moving parts.
  const sprites=new WeakMap<Key,Sprite>()
  function sprite(k:Key,b:Layout<Key>,angle:number,hash:string){
-  if(k.motion||k.wheel||hovered===k||scale>7){
+  const live=Boolean(k.motion||k.wheel||hovered===k||scale>7)
+  // At night moving keys go through a buffer too, so they can be darkened on their own.
+  if(live&&!night.value){
    drawKey(k,b,angle);return
   }
   let stored=sprites.get(k)
-  if(!stored||stored.hash!==hash){
+  if(live||!stored||stored.hash!==hash){
    const points:Point[]=[]
    for(let i of [-1,1])for(let j of [-1,1])for(let y of [k.rest-5,k.rest+b.capHeight+3])
     points.push(loc(k.x+i*k.w*9.5,y,k.z+j*k.h*9.5))
+   if(k.wheel)for(const i of [-1,1])for(const j of [-1,1])points.push(loc(k.x+i*9.5,k.rest+b.capHeight+13,k.z+j*9.5))
    const xs=points.map(a=>a[0]),ys=points.map(a=>a[1])
    const pad=scale*4,X=Math.floor((min(...xs)-pad)*dpr),Y=Math.floor((min(...ys)-pad)*dpr)
    const buffer=stored?.buffer||document.createElement('canvas')
@@ -213,8 +222,8 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    if(buffer.width>4096||buffer.height>4096){drawKey(k,b,angle);return}
    const save=c
    c=buffer.getContext('2d')!;c.setTransform(dpr,0,0,dpr,-X,-Y);c.imageSmoothingQuality='high'
-   drawKey(k,b,angle);c=save
-   stored={hash,buffer,X,Y};sprites.set(k,stored)
+   drawKey(k,b,angle);dusk(c);c=save
+   stored={hash:live?'':hash,buffer,X,Y};sprites.set(k,stored)
   }
   const {buffer,X,Y}=stored
   c.drawImage(buffer,X/dpr,Y/dpr,buffer.width/dpr,buffer.height/dpr)
@@ -257,7 +266,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    if(level<.02)continue
    const at=loc(p.x,0,p.z),r=scale*52,g=c.createRadialGradient(...at,0,...at,r)
    g.addColorStop(0,color+'b0');g.addColorStop(1,color+'00')
-   c.globalAlpha=level*strength*.6;c.fillStyle=g;c.fillRect(at[0]-r,at[1]-r,r*2,r*2)
+   c.globalAlpha=min(1,level*strength*(.6+.35*night.value));c.fillStyle=g;c.fillRect(at[0]-r,at[1]-r,r*2,r*2)
   }
   c.globalAlpha=1
  }
@@ -291,22 +300,22 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   mv.multiplyMatrices(camera.matrixWorldInverse,board.matrixWorld)
   clip.multiplyMatrices(camera.projectionMatrix,mv)
   scale=H*camera.projectionMatrix.elements[5]/(2*clip.elements[15])
-  const hash=b.idx+'-'+b.width+'-'+clip.elements.join()
+  const hash=b.idx+'-'+b.width+'-'+night.value+'-'+clip.elements.join()
   const moved=hash!==old
   if(moved){
-   c=cache;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);setup(b);old=hash
+   c=cache;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);setup(b);dusk(c);old=hash
   }
   c=g;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height)
   c.setTransform(dpr,0,0,dpr,0,0);desk(obj);behind(c)
   c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0)
   c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingQuality='high'
   caseLight(obj)
-  for(const s of obj.cells)box(s.x,b.deck*1.04+1.86+s.rise+s.lift,s.z,s.w,s.h,s.r,'#'+s.mat.uniforms.base.value.getHexString(LinearSRGBColorSpace))
+  for(const s of obj.cells)box(s.x,b.deck*1.04+1.86+s.rise+s.lift,s.z,s.w,s.h,s.r,shade('#'+s.mat.uniforms.base.value.getHexString(LinearSRGBColorSpace),1-.8*night.value*(1-s.mat.uniforms.emit.value)))
   const keys=b.list.slice().sort((a,b)=>depth(a)-depth(b))
   hovered=keys.find(k=>k.mat.uniforms.hovering.value>0)
   for(const key of keys)under(key,b)
   for(const key of keys){
-   if(moved)drawKey(key,b,angle);else sprite(key,b,angle,hash)
+   if(moved&&!night.value)drawKey(key,b,angle);else sprite(key,b,angle,hash)
    over(key,b)
   }
  }

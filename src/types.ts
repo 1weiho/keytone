@@ -118,11 +118,15 @@ export type PaintUniforms = {
   shine: IUniform<number>
   sheer: IUniform<number>
   led: IUniform<number>
+  // How much of the base color is light rather than paint.
+  emit: IUniform<number>
+  night: IUniform<number>
 }
 export type HaloUniforms = {
   clr: IUniform<Color>
   amount: IUniform<number>
   side: IUniform<number>
+  night: IUniform<number>
 }
 export interface PaintMaterial extends ShaderMaterial {
   uniforms: PaintUniforms

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,6 +15,7 @@ import { lighting, type Effect } from './lighting.ts'
 import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.ts'
 import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
+import { loadNight, saveNight } from './scene.ts'
 import { Specs, About, Choice, type Menu, type Selection } from './Specs.tsx'
 import { Icon, IconButton, type IconName } from './ui.tsx'
 import type { Studio } from './studio.ts'
@@ -72,12 +74,15 @@ interface ToolsProps {
   view: number
   light: number
   hologram: boolean
+  night: boolean
+  setNight: (night: boolean) => void
   menu: Menu
   toggle: (name: Menu) => void
   toast: Toast
 }
 
-function Tools({ studio, board, view, light, hologram, menu, toggle, toast }: ToolsProps) {
+function Tools(props: ToolsProps) {
+  const { studio, board, view, light, hologram, night, setNight, menu, toggle, toast } = props
   const [expanded, setExpanded] = useState(false)
   const { effects, note } = lighting[board]
   useEffect(() => {
@@ -123,6 +128,16 @@ function Tools({ studio, board, view, light, hologram, menu, toggle, toast }: To
         className={light ? 'on' : ''}
         aria-expanded={menu === 'light'}
         onClick={() => toggle('light')}
+      />
+      <IconButton
+        id="night"
+        name="moon"
+        label="Night scene"
+        aria-pressed={night}
+        onClick={() => {
+          setNight(!night)
+          toast(night ? 'Day scene' : 'Night scene', 750)
+        }}
       />
       <IconButton
         id="hologram"
@@ -258,6 +273,19 @@ function useStudio(canvas: RefObject<HTMLCanvasElement | null>, toast: Toast) {
   return { studio, spec, recent, light, hologram, playing, view }
 }
 
+function useNight(studio: Studio | null) {
+  const [night, setNight] = useState(loadNight)
+  useLayoutEffect(() => {
+    document.documentElement.dataset.scene = night ? 'night' : 'day'
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', night ? '#0b0d12' : '#eef0f1')
+    saveNight(night)
+  }, [night])
+  useEffect(() => studio?.setNight(night), [studio, night])
+  return [night, setNight] as const
+}
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const catalog = useRef<HTMLDialogElement>(null)
@@ -273,6 +301,8 @@ export default function App() {
   }, [])
   useEffect(() => () => clearTimeout(timer.current), [])
   const { studio, spec, recent, light, hologram, playing, view } = useStudio(canvas, toast)
+  // Runs before the effect that selects the first keyboard, so it appears in the right scene.
+  const [night, setNight] = useNight(studio)
   const demoLabel = playing ? 'Stop demo' : 'Play demo'
 
   const select = useCallback(
@@ -377,6 +407,8 @@ export default function App() {
                 view={view}
                 light={light}
                 hologram={hologram}
+                night={night}
+                setNight={setNight}
                 menu={menu}
                 toggle={toggle}
                 toast={toast}

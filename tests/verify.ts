@@ -6,6 +6,7 @@ import { initial, markUsed, parse, serialize } from '../src/recent.ts'
 import { sliceRecording } from '../src/sampler.ts'
 import { build, dispose } from '../src/model.ts'
 import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
+import { createHaze, COLS as TEXELS, ROWS as LINES } from '../src/haze.ts'
 import { HIT_LIFE, ambient, barGlow, glow, lighting } from '../src/lighting.ts'
 import type { Moment, Tint } from '../src/lighting.ts'
 import type { Key } from '../src/types.ts'
@@ -120,6 +121,41 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   }
   assert.equal(looks.size, boards.length - 3)
   console.log('Lighting tests passed for', looks.size, 'backlit keyboards')
+}
+{
+  for (let i = 0; i < boards.length; i++) {
+    const b = layout(i),
+      haze = createHaze(b),
+      areas = b.list.map((k) => ({ code: k.code, x: k.x, z: k.z, w: k.w * 19, h: k.h * 19 }))
+    const texel = (c: number, r: number) => haze.data[(r * TEXELS + c) * 4]
+    // Even light over the whole board must not clip, and must fade out before the edge.
+    for (const area of areas) haze.add(area, 1, 1, 1, 0.85)
+    haze.commit()
+    const middle = texel(TEXELS / 2, LINES / 2)
+    assert(middle > 140 && middle < 255, b.name + ' haze level is ' + middle)
+    for (let c = 0; c < TEXELS; c++) assert(texel(c, 0) < 3 && texel(c, LINES - 1) < 3)
+    for (let r = 0; r < LINES; r++) assert(texel(0, r) < 3 && texel(TEXELS - 1, r) < 3)
+    // A single key glows where its cap is, not mirrored.
+    const { x, z } = areas.find((v) => v.code === 'Escape')!
+    haze.clear()
+    haze.add(areas.find((v) => v.code === 'Escape')!, 1, 1, 1, 1)
+    haze.commit()
+    let peak = 0
+    for (let n = 0; n < TEXELS * LINES; n++) if (haze.data[n * 4] > haze.data[peak * 4]) peak = n
+    const { width, height } = haze.mesh.geometry.parameters
+    haze.mesh.position.set(0, 0, 0)
+    haze.mesh.updateMatrixWorld()
+    const at = haze.mesh.localToWorld(
+      new T.Vector3(
+        (((peak % TEXELS) + 0.5) / TEXELS - 0.5) * width,
+        ((Math.floor(peak / TEXELS) + 0.5) / LINES - 0.5) * height,
+        0,
+      ),
+    )
+    assert(Math.abs(at.x - x) < 14 && Math.abs(at.z - z) < 14, b.name + ' haze is misplaced')
+    dispose(haze.mesh)
+  }
+  console.log('Night haze tests passed')
 }
 {
   const groups = groupByBrand(catalog)
