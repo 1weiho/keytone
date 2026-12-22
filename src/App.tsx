@@ -449,6 +449,13 @@ export default function App() {
                 </button>
               </div>
             </footer>
+            <small className="credit">
+              Crafted with 🤍 by{' '}
+              <a href="https://1wei.dev/" target="_blank" rel="noopener noreferrer">
+                Yiwei
+              </a>
+              .
+            </small>
             <Tooltip />
           </>
         )}
