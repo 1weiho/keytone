@@ -18,7 +18,7 @@ globalThis.document = {
 for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
   const total = b.list.length,
     obj = build(b)
-  const preview = readFileSync(new URL('../public/previews/' + b.idx + '.webp', import.meta.url))
+  const preview = readFileSync(new URL('../public/previews/' + b.id + '.webp', import.meta.url))
   assert.equal(preview.toString('ascii', 8, 12), 'WEBP')
   for (let i = 0; i < b.list.length; i++) {
     const k = b.list[i]
@@ -56,7 +56,7 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
       assert(Math.abs(k.z) + 9.5 * k.h <= b.depth / 2)
       for (const v of k.body.geometry.attributes.position.array) assert(Number.isFinite(v))
       const point = k.node
-        .localToWorld(new T.Vector3(0, b.capHeight + (k.wheel ? (b.knob ? 3.4 : 11) : 0), 0))
+        .localToWorld(new T.Vector3(0, k.pick.geometry.parameters.height, 0))
         .project(camera)
       ray.setFromCamera(new T.Vector2(point.x, point.y), camera)
       const touched: Key | undefined = ray.intersectObjects(colliders, false)[0]?.object.userData.key

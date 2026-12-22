@@ -2,10 +2,13 @@ import {trim,drawTrim,strips} from './trim.ts'
 import {lighting,night} from './lighting.ts'
 import * as T from 'three'
 import {legend} from './legends.ts'
-import type {BuiltBoard,Cell,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,PaintMaterial,PaintUniforms,Zone} from './types.ts'
+import {printFront} from './print.ts'
+import {outline} from './outline.ts'
+import {capForm,stemHeight} from './caps.ts'
+import type {Art,BuiltBoard,Cell,HaloMaterial,HaloUniforms,Key,KeyDef,Layout,Look,PaintMaterial,PaintUniforms,Zone} from './types.ts'
 // Height, inset, corner radius, ambient light and dish depth of one loft section.
 type Ring=[h:number,i:number,r:number,a:number,depth?:number]
-const {PI,sin,cos}=Math
+const {PI,sin,cos,round}=Math
 function col(hex:string){return new T.Color(hex).convertLinearToSRGB()}
 function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.Object3D,geo:G,mat:M,x=0,y=0,z=0){
  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m
@@ -50,23 +53,27 @@ function loft(w:number,d:number,rings:Ring[],dish=0,tilt=0,cyl=false,steps=5){
 }
 const paintVertex=`
  attribute float ambient;
- varying vec3 vN,vP;
+ varying vec3 vN,vP,vL;
  varying float occ;
  varying vec2 st;
  void main(){
- st=uv;occ=ambient;
+ st=uv;occ=ambient;vL=position;
  vN=normalize(mat3(modelMatrix)*normal);
  vec4 wp=modelMatrix*vec4(position,1.);
  vP=wp.xyz;
  gl_Position=projectionMatrix*viewMatrix*wp;
  }`
 const paintFragment=`
- varying vec3 vN,vP;
+ varying vec3 vN,vP,vL;
  varying float occ;
  varying vec2 st;
  uniform vec3 base,lit;
  uniform float metal,mark,glow,pressure,hovering,shine,sheer,led,emit,night;
  uniform sampler2D label;
+ #ifdef FRONT
+ uniform sampler2D front;
+ uniform vec2 wall;
+ #endif
  #ifdef WASH
  uniform vec3 wash[8];
  uniform float span;
@@ -101,6 +108,24 @@ const paintFragment=`
   // A blurred mip level of the legend gives its glow on the cap.
   bleed=texture2D(label,st,3.2).a;
  }
+ #ifdef FRONT
+ if(N.z>.5&&N.y<.62){
+  vec4 l=texture2D(front,vec2(vL.x/wall.x+.5,vL.y/wall.y));
+  pigment=mix(pigment,l.rgb,l.a);
+  pale=l.a*smoothstep(.3,.6,dot(l.rgb,vec3(.333)));
+  #ifdef BACKLIT
+  ink=l.a;
+  #endif
+ }
+ #endif
+ #ifdef BRUSH
+ // Fine horizontal scratches in the metal.
+ if(N.y>.62){
+  float row=floor(vL.z*4.),run=vL.x*.035+hash(vec2(row,3.))*9.;
+  float scratch=mix(hash(vec2(row,floor(run))),hash(vec2(row,floor(run)+1.)),smoothstep(0.,1.,fract(run)));
+  pigment*=.93+.14*scratch;
+ }
+ #endif
  vec3 color=pigment*diffuse+vec3(.043,.045,.05)*soft+vec3(.14)*rim+vec3(.1,.11,.13)*edge;
  color=mix(color,pigment*(.62+.18*nl+.68*env)+.05*edge+.09*soft,metal);
  color*=occ;
@@ -116,7 +141,7 @@ const paintFragment=`
  vec3 dusk=color*vec3(.2,.225,.28)+vec3(.05,.066,.1)*(.1+edge+rim)*occ;
  // Keep light legends readable. Dark ones already stand out on pale caps.
  dusk*=1.+1.2*pale;
- color=mix(color,mix(dusk,base*1.05+.1,emit),night);
+ color=mix(color,mix(dusk,pigment*1.05+.1*(1.-mark),emit),night);
  #ifdef WASH
  // The case and its lettering take their color from the nearest part of the effect.
  vec3 zone=washed();
@@ -132,10 +157,18 @@ const paintFragment=`
  color=mix(color,mix(lit,vec3(1.),.16+.16*night),ink*shine*(1.-.55*abs(led)*smoothstep(.25,.85,away)));
  color+=lit*bleed*(1.-ink)*shine*night*.32;
  #endif
+ float alpha=1.;
+ #ifdef CLEAR
+ // Clear plastic shows its edges, its shine and the light inside.
+ alpha=min(1.,CLEAR+.5*edge+.35*(1.-occ)+.3*soft+.8*ink+.5*sheer);
+ #endif
+ #ifdef DECAL
+ alpha=ink;
+ #endif
  color+=vec3(.006,.024,.028)*hovering;
  color=mix(color,color*.82+lit*.065*min(1.,glow+shine),pressure);
  color+=(hash(gl_FragCoord.xy)-.5)*(.018+.022*metal)*(1.-.65*night);
- gl_FragColor=vec4(color,1.);
+ gl_FragColor=vec4(color,alpha);
  }`
 function paint(color:string,metal=0,canvas:HTMLCanvasElement|null=null){
  const label=canvas?new T.CanvasTexture(canvas):null
@@ -174,20 +207,40 @@ function floorShadow(parent:T.Object3D,b:Layout){
  shadow.rotation.x=-PI/2;shadow.renderOrder=-1
 }
 function cap(k:KeyDef,b:Layout,cache:Record<string,T.BufferGeometry>){
- const d=(b.idx===2||b.profile==='high')&&!(k.code==='Knob'&&b.knob),n=b.idx===0,bar=k.code==='Space'
- const H=b.capHeight+(d?[1.25,1.25,.35,0,.4,.85][k.row]:0)
- const w=k.w*19-(d?1.1:n?.95:1.05),h=k.h*19-(d?1.1:n?.95:1.05)
- const R=k.corner|| (d?1.62:n?3.95:2.9), top=d?2.37:n?.82:1.28
- const tilt=d?[.125,.125,.047,-.035,-.105,-.118][k.row]:0
- const dish=bar?-.29:d?.79:n?.55:.47
+ const {w,h,H,R,top,tilt,dish,cyl,steps}=capForm(k,b)
  const rs:Ring[]=[[0,.37,R-.28,.4],[.16,.12,R-.12,.43],[.42,0,R,.53],[1,.04,R,.655],
  [H-1.55,top-.38,R-.2,.82,.3],[H-.73,top-.17,R-.2,.91,.7],[H-.36,top-.1,R-.22,.96,.9],
  [H-.16,top+.02,R-.25,.98,1],[H-.04,top+.19,R-.37,1,1],[H,top+.39,R-.54,1,1]]
  const inner=top+.39
  for(let i=1;i<=8;i++)rs.push([H,inner+(Math.min(w,h)/2-.05-inner)*i/8,Math.max(.02,(R-.54)*(1-i/8)),1,1])
- const hash=[w,h,H,tilt,bar,R].join('/')
- if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,d&&!bar)
+ const hash=[w,h,H,tilt,dish,R,top].join('/')
+ if(!cache[hash])cache[hash]=loft(w,h,rs,dish,tilt,cyl,steps)
  return cache[hash]
+}
+type Corner=[x:number,z:number]
+// Traces a loop with rounded corners. Shapes lie in the XY plane, so Z is mirrored.
+function trace<P extends T.Path>(path:P,loop:Corner[],r:number){
+ loop.forEach((p,i)=>{
+  const a=loop.at(i-1)!,b=loop[(i+1)%loop.length]
+  const toward=(q:Corner):Corner=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.min(r,d/2)/d;return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]}
+  const [x,z]=toward(a),[u,v]=toward(b)
+  if(i)path.lineTo(x,-z);else path.moveTo(x,-z)
+  path.quadraticCurveTo(p[0],-p[1],u,-v)
+ })
+ path.closePath();return path
+}
+// A frame around every group of keys, cut to the outline of the caps.
+function bezel(parent:T.Object3D,b:Layout,y:number,h:number,r:number,color:string,metal:number,brushed:boolean){
+ const m=.75,{outer,islands}=outline(b.list.filter(k=>k.code!=='Knob').map(k=>[k.x-k.w*9.5-m,k.z-k.h*9.5-m,k.x+k.w*9.5+m,k.z+k.h*9.5+m]))
+ const x=b.width/2-.35,z=b.depth/2-.35
+ const frame=trace(new T.Shape(),[[-x,-z],[x,-z],[x,z],[-x,z]],r*1.35)
+ frame.holes=outer.map(loop=>trace(new T.Path(),loop,1.1))
+ const geo=new T.ExtrudeGeometry([frame,...islands.map(loop=>trace(new T.Shape(),loop,.8))],{depth:h-.35,bevelThickness:.35,bevelSize:.35,bevelOffset:-.35,bevelSegments:2,curveSegments:5})
+ geo.rotateX(-PI/2)
+ geo.setAttribute('ambient',new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count).fill(1),1))
+ const part=mesh(parent,geo,paint(color,metal),0,y,0)
+ if(brushed)part.material.defines={BRUSH:''}
+ return part
 }
 // Light on the desk, colored by the nearest of 16 points around the case.
 function desk(parent:T.Object3D,b:Layout,colors:Float32Array,strength:number){
@@ -231,6 +284,41 @@ function dial(p:T.Object3D,tint?:string){
  housing(wheel,.51,8.85,.13,.24,.04,tint?'#eeeeee':'#ffbf94',.16,.31,11.47,0)
  return wheel
 }
+// A knob on the deck: a knurled drum with artwork on top. The origin is where it meets the deck.
+function knob(parent:T.Object3D,size:number,tall:number,color:string,look:Partial<Look>={},art?:HTMLCanvasElement){
+ const wheel=new T.Group(),r=size/2,{grip,marks}=look;parent.add(wheel)
+ const ring=(count:number,wide:number,deep:number,h:number,y:number,tint:string)=>{
+  for(let i=0;i<count;i++){
+   const a=PI+i/count*2*PI,m=solid(wheel,wide,h,deep,tint,sin(a)*(r-deep*.3),y,cos(a)*(r-deep*.3))
+   m.rotation.y=a
+  }
+ }
+ cylinder(wheel,r+.55,r+.55,.24,'#0b0b0d',0,.12,0,.1)
+ if(grip==='cross'){
+  cylinder(wheel,r,r,1.6,color,0,1,0,.2)
+  for(const s of [-1,1]){
+   const arm=housing(wheel,size*.98,size*.33,tall-1.4,size*.165,.4,color,.16,0,1.4,0)
+   arm.rotation.y=s*PI/4
+  }
+  housing(wheel,size*.52,size*.52,tall-1.42,size*.12,.4,color,.16,0,1.4,0)
+  return wheel
+ }
+ cylinder(wheel,r-.12,r-.12,tall-.5,color,0,tall/2-.25,0,.22)
+ cylinder(wheel,r-.6,r-.12,.5,color,0,tall-.25,0,.4)
+ if(grip==='ribs')ring(18,1.5,1.1,tall*.8,tall*.4,color)
+ else if(!grip)ring(round(r*9),.3,.42,tall-1.3,tall/2-.2,color)
+ if(marks)ring(3,1.3,.5,tall-.6,tall/2-.25,marks)
+ // A finely divided disc, so the shader lights it like the top of a cap.
+ const top=new T.CircleGeometry(r-.6,72)
+ top.setAttribute('ambient',new T.Float32BufferAttribute(new Float32Array(top.attributes.position.count).fill(1),1))
+ top.rotateX(-PI/2)
+ mesh(wheel,top,paint(color,.12,art||null),0,tall+.02,0)
+ return wheel
+}
+function faceArt(face:Art){
+ const image=document.createElement('canvas');image.width=image.height=320
+ face(image.getContext('2d')!,320,320);return image
+}
 export function build(b:Layout):BuiltBoard{
  const root=new T.Group(),board=new T.Group(),cache:Record<string,T.BufferGeometry>={}
  const {idx,width:w,depth:d,deck:Y}=b,n=idx===0,duck=idx===2,light=lighting[b.id]
@@ -253,12 +341,30 @@ export function build(b:Layout):BuiltBoard{
  housing(board,w-.8,d-.8,.66,r,.2,n?'#777f87':'#13161a',.3,0,Y*.49,0)
  const shell=housing(board,w,d,Y*.53+1.55,r,n?.87:.54,b.shell||(n?'#c9cbcc':duck?'#30363f':'#2e3035'),n?.76:.26,0,Y*.51,0)
  if(light.shell)for(const part of [base,shell])lit(part,light.shell,0)
- const y=Y*1.04+1.55
+ const y=Y*1.04+1.55,look=b.look,rim=look?.rim||0,lift=look?.lift||0
+ if(look?.brushed&&!rim)shell.material.defines={...shell.material.defines,BRUSH:''}
+ if(rim){
+  housing(board,w-3,d-3,.4,r-.7,.15,b.plate!,.1,0,y-.18,0)
+  const frame=bezel(board,b,y-.6,rim+.6,r,b.shell!,.26,Boolean(look?.brushed))
+  if(light.shell)lit(frame,light.shell,0)
+ }
+ if(!look){
  housing(board,b.W+(n?1.7:.85),b.D+(n?1.7:.85),.48,Math.min(3.4,r-.7),.18,b.plate||(n?'#939497':'#16181e'),.25,0,y-.25,offset)
  housing(board,b.W+.22,b.D+.22,.55,2,.19,b.plate||(n?'#393d40':'#0d0e12'),0,0,y-.22,offset)
+ }
  for(const p of trim(b)){
-  const art=drawTrim(p),part=housing(board,p.w,p.h,p.lift,p.r,.135,p.color,.18,p.x,y+.34,p.z)
-  if(art){part.material.dispose();part.material=paint(p.color,.04,art);if(b.id==='fal')lit(part,0,1)}
+  const art=drawTrim(p),at=y+(look?.1:.34)+(p.rise||0)
+  if(p.kind==='dial'){knob(board,p.w,p.lift,p.color,{},art).position.set(p.x,at,p.z);continue}
+  if(p.kind==='decal'){
+   const flat=new T.PlaneGeometry(p.w,p.h).rotateX(-PI/2)
+   flat.setAttribute('ambient',new T.Float32BufferAttribute([1,1,1,1],1))
+   const ink=mesh(board,flat,paint(p.color,.04,art),p.x,at+p.lift,p.z).material
+   ink.defines={DECAL:''};ink.transparent=true;ink.depthWrite=false
+   continue
+  }
+  const part=housing(board,p.w,p.h,p.lift,p.r,Math.min(.135,p.lift*.4),p.color,.18,p.x,at,p.z)
+  if(p.kind==='metal'){part.material.defines={BRUSH:''};part.material.uniforms.metal.value=.3}
+  if(art){part.material.dispose();part.material=paint(p.color,.04,art);if(p.kind==='screen')part.material.uniforms.emit.value=1;if(b.id==='fal')lit(part,0,1)}
  }
  if(n)for(const s of [-1,1]){
   const x=s*(w/2-3.6),z=-b.D/2+9.5
@@ -287,30 +393,53 @@ export function build(b:Layout):BuiltBoard{
   solid(board,5,2.6,2.3,idx===1?'#f88629':'#a3a6a9',x-1.8,Y*.64,-d/2-.6)
  }
  for(const k of b.list){
-  const node=new T.Group(),rest=y+(duck||b.profile==='high'?4.45:3.7)
+  const node=new T.Group(),rest=y+stemHeight(b),H=k.height??b.capHeight
   board.add(node);node.position.set(k.x,rest,k.z)
-  const knob=k.code==='Knob'
-  solid(board,13,3.2,13,duck?'#343740':idx===1?'#423f40':'#a8aaae',k.x,y+1.87,k.z)
-  if(!knob){
-   solid(board,10,3.5,10,duck?'#c48483':idx===1?'#a63330':'#dbdad8',k.x,y+2.4,k.z)
-   if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,n?'#dddde1':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
+  const turns=k.code==='Knob',flat=k.height!==undefined
+  const deep=Math.min(13,k.h*19-3)
+  if(turns&&look){
+   // Knobs stand on the deck itself.
+  }else if(flat){
+   solid(board,13,rest-y,deep,b.plate||b.shell!,k.x,y+(rest-y)/2,k.z)
+  }else if(look?.lift||look?.clear){
+   housing(board,13.9,13.9,3.4+lift,1.2,.4,look.housing!,.1,k.x,y+.2,k.z)
+   housing(board,10.4,10.4,1.7,1,.5,look.housing!,.1,k.x,y+3.5+lift,k.z)
+   solid(board,4.2,3.4,4.2,look.stem!,k.x,y+4.6+lift,k.z)
+  }else solid(board,13,3.2,deep,look?.housing||(duck?'#343740':idx===1?'#423f40':'#a8aaae'),k.x,y+1.87,k.z)
+  if(!turns&&!flat){
+   if(!look?.lift&&!look?.clear)solid(board,10,3.5,deep-3,look?.stem||(duck?'#c48483':idx===1?'#a63330':'#dbdad8'),k.x,y+2.4,k.z)
+   if(k.w>=2)for(const sign of [-1,1])solid(board,5.2,3.6,8,n?'#dddde1':look?.clear?'#ece6da':'#31343a',k.x+sign*(k.w>4?49:11.65),y+2.3,k.z)
   }
   const glow=halo(board,k,y+.69,light.led)
   const art=legend(k,idx),mat=paint(k.color,0,art)
   mat.uniforms.led.value=light.led
-  const rim=Math.abs(k.x)+k.w*9.5>b.W/2-1||Math.abs(k.z-offset)+k.h*9.5>b.D/2-1
+  if(k.front||k.legend?.place==='front'){
+   const front=new T.CanvasTexture(printFront(k,H))
+   front.anisotropy=6
+   Object.assign(mat.uniforms,{front:{value:front},wall:{value:new T.Vector2(k.w*19-1,H)}})
+   mat.defines=k.legend?.place==='front'?{FRONT:'',BACKLIT:''}:{FRONT:''}
+  }
+  const glassy=(look?.clear||k.clear)&&!turns
+  if(glassy){mat.defines={...mat.defines,CLEAR:k.clear?'.76':'.2'};mat.transparent=true}
+  const outer=Math.abs(k.x)+k.w*9.5>b.W/2-1||Math.abs(k.z-offset)+k.h*9.5>b.D/2-1
   const body=mesh(node,cap(k,b,cache),mat)
   let wheel:T.Group|undefined
-  if(knob){
+  if(turns&&look?.dial){
+   const [size,tall]=look.dial
+   wheel=knob(node,size,tall,b.knob!,look,look.face&&faceArt(look.face))
+   wheel.position.y=y+rim-rest;body.visible=false
+  }else if(turns){
    wheel=dial(node,b.knob);wheel.position.y=b.capHeight-.09
-   if(b.knob){wheel.scale.set(1.25,.3,1.25)}
+   if(b.knob)wheel.scale.set(1.25,.3,1.25)
   }
   if(['KeyF','KeyJ'].includes(k.code)||(idx<2&&k.code==='ArrowUp')){
-   housing(node,5.2,.87,.35,.4,.13,idx>2?k.color:n?'#e2e1e1':duck?'#3f4b5e':'#747780',0,0,b.capHeight+(duck||b.profile==='high'?-.18:.08),duck||b.profile==='high'?4.65:5.65)
+   const bump=housing(node,5.2,.87,.35,.4,.13,idx>2?k.color:n?'#e2e1e1':duck?'#3f4b5e':'#747780',0,0,b.capHeight+(duck||b.profile==='high'?-.18:.08),duck||b.profile==='high'?4.65:5.65)
+   if(glassy){bump.material.defines={CLEAR:'.35'};bump.material.transparent=true}
   }
-  const pick=mesh(node,new T.BoxGeometry(k.w*19-.65,b.capHeight+(knob?(b.knob?3.4:11):0),k.h*19-.65),new T.MeshBasicMaterial(),0,(b.capHeight+(knob?(b.knob?3.4:11):0))/2,0)
+  const tall=turns&&look?.dial?y+rim+look.dial[1]-rest:H+(turns?b.knob?3.4:11:0),wide=turns&&look?.dial?look.dial[0]:0
+  const pick=mesh(node,new T.BoxGeometry(wide||k.w*19-.65,tall,wide||k.h*19-.65),new T.MeshBasicMaterial(),0,tall/2,0)
   pick.visible=false
-  const key:Key=Object.assign(k,{node,body,halo:glow,pick,wheel,art,mat,rest,motion:0,speed:0,aim:0,hit:-Infinity,freed:-Infinity,press:0,turn:0,heat:0,spill:knob?0:light.spill*(rim?light.edge||1:1)})
+  const key:Key=Object.assign(k,{node,body,halo:glow,pick,wheel,art,mat,rest,motion:0,speed:0,aim:0,hit:-Infinity,freed:-Infinity,press:0,turn:0,heat:0,spill:turns?0:light.spill*(outer?light.edge||1:1)})
   pick.userData.key=key
  }
  // Every key in the list has its meshes now.
@@ -321,7 +450,7 @@ export function dispose(root:T.Object3D){
   if(!(m instanceof T.Mesh))return
   const {geometry,material}=m as T.Mesh<T.BufferGeometry,T.Material>
   geometry.dispose()
-  if(material instanceof T.ShaderMaterial)for(const name of ['label','haze'])material.uniforms[name]?.value?.dispose()
+  if(material instanceof T.ShaderMaterial)for(const name of ['label','front','haze'])material.uniforms[name]?.value?.dispose()
   material.dispose()
  })
 }

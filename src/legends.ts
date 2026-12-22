@@ -1,6 +1,8 @@
 import type {KeyDef,Point} from './types.ts'
+import {print} from './print.ts'
 const turns:Record<string,number>={ArrowRight:0,ArrowDown:1,ArrowLeft:2,ArrowUp:3}
 export function legend(k:KeyDef,id:number){
+ if(k.legend)return print(k)
  const {code,label,shift}=k,n=id===0,keychron=id===1,duck=id===2
  const W=Math.round(k.w*192),H=k.h*192, canvas=document.createElement('canvas')
  canvas.width=W;canvas.height=H

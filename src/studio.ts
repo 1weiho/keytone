@@ -212,7 +212,7 @@ export function createStudio(
       u.hovering.value = k === hov ? 1 : 0
       u.pressure.value = Math.max(0, k.motion)
       u.glow.value = Math.min(1, v * k.spill)
-      u.shine.value = v * lamps.shine * (lamps.dim?.includes(k.code) ? 0.6 : 1)
+      u.shine.value = v * lamps.shine * (lamps.opaque?.includes(k.code) ? 0 : lamps.dim?.includes(k.code) ? 0.6 : 1)
       u.sheer.value = v * (lamps.sheer ?? 0)
       hu.amount.value = u.glow.value * 0.89
       hu.clr.value.copy(u.lit.value)

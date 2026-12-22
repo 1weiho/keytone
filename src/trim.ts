@@ -1,7 +1,9 @@
 import type {Layout,Strip,Trim} from './types.ts'
+import {planStrips,planTrim} from './lineup.ts'
 // Physical deck parts in millimetres. Both renderers share the same artwork.
 export function trim(b:Layout):Trim[]{
  if(!b.id||!b.form)return []
+ if(b.form==='custom')return planTrim(b)
  const out:Trim[]=[],{width:w,depth:d,id,shell,offset}=b
  const add=(x:number,z:number,width:number,height:number,color:string,r=1,label='',ink='#d6dae0',lift=1)=>{
   const p:Trim={x,z,w:width,h:height,r,label,color,lift,ink}
@@ -54,6 +56,7 @@ export function trim(b:Layout):Trim[]{
 }
 // Light bars and other lit parts outside the keys.
 export function strips(b:Layout):Strip[]{
+ if(b.form==='custom')return planStrips(b)
  const out:Strip[]=[],{width:w,depth:d,id}=b,offset=b.offset||0,right=w/2
  const bar=(n:number,cell:(i:number,u:number)=>Omit<Strip,'u'>)=>{
   for(let i=0;i<n;i++){const u=n>1?i/(n-1):0;out.push({...cell(i,u),u})}
@@ -73,9 +76,10 @@ export function strips(b:Layout):Strip[]{
  return out
 }
 export function drawTrim(p:Trim):HTMLCanvasElement|undefined{
- if(!p.label)return
- const image=document.createElement('canvas'),W=image.width=Math.round(7*p.w),H=image.height=Math.round(7*p.h)
+ if(!p.label&&!p.draw)return
+ const image=document.createElement('canvas'),scale=p.draw?11:7,W=image.width=Math.round(scale*p.w),H=image.height=Math.round(scale*p.h)
  const c=image.getContext('2d')!
+ if(p.draw){p.draw(c,W,H);return image}
  c.strokeStyle=c.fillStyle=p.ink
  if(p.label==='wood'){
   c.globalAlpha=.45

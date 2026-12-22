@@ -1,7 +1,8 @@
 import {trim,drawTrim} from './trim.ts'
 import {lighting,night} from './lighting.ts'
+import {capForm,stemHeight} from './caps.ts'
 import {Matrix4,LinearSRGBColorSpace,type Object3D,type PerspectiveCamera} from 'three'
-import type {BuiltBoard,Key,Layout,Point} from './types.ts'
+import type {Art,BuiltBoard,Key,Layout,Look,Point} from './types.ts'
 type Paint=string|CanvasGradient
 type Stop=[at:number,color:string]
 type Sprite={hash:string,buffer:HTMLCanvasElement,X:number,Y:number}
@@ -29,6 +30,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  const stencil=document.createElement('canvas'),ink=stencil.getContext('2d')!
  let old=''
  let c=g
+ const canvasHeight=()=>H
  function loc(x:number,y:number,z:number):Point{
   const e=clip.elements,iw=1/(x*e[3]+y*e[7]+z*e[11]+e[15])
   return [(1+(x*e[0]+y*e[4]+z*e[8]+e[12])*iw)*W/2,(1-(x*e[1]+y*e[5]+z*e[9]+e[13])*iw)*H/2]
@@ -95,13 +97,18 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    if(b.size==='100%')for(let j=0;j<4;j++)box(99+j*5,Y+.9,11,2,2,1,j===0?'#69bdff':'#14171a')
   }
   const slot=rr(0,Y+.15,offset,b.W+(n?2:.9),b.D+(n?2:.9),n?3.8:2)
-  fill(slot,b.plate||(n?'#acafaf':'#232426'),.55)
-  fill(rr(0,Y+.23,offset,b.W+.25,b.D+.22,n?3.1:2),b.plate||(n?'#393b3d':'#0e1015'))
+  if(!b.look){
+   fill(slot,b.plate||(n?'#acafaf':'#232426'),.55)
+   fill(rr(0,Y+.23,offset,b.W+.25,b.D+.22,n?3.1:2),b.plate||(n?'#393b3d':'#0e1015'))
+  }else if(b.look.rim)for(const k of b.list)fill(rr(k.x,Y+.15,k.z,k.w*19+1.5,k.h*19+1.5,1),b.plate!,.4)
   for(const p of b.pieces??=trim(b)){
-   const y=Y+.34+p.lift,x=p.x,z=p.z
-   box(x,y-.42,z,p.w+.16,p.h+.16,p.r,shade(p.color,.68))
-   box(x,y,z,p.w,p.h,p.r,p.color)
-   if(!p.label)continue
+   const y=Y+.34+p.lift+(p.rise||0)-(b.look?.rim||0),x=p.x,z=p.z
+   if(p.kind==='dial'){drawKnob(x,y-p.lift,z,p.w,p.lift,p.color,{face:p.draw},0);continue}
+   if(p.kind!=='decal'){
+    box(x,y-.42,z,p.w+.16,p.h+.16,p.r,shade(p.color,.68))
+    box(x,y,z,p.w,p.h,p.r,p.color)
+   }
+   if(!p.label&&!p.draw)continue
    const art=p.art??=drawTrim(p)!,pt=loc(x,y,z),dx=loc(x+.5,y,z),dz=loc(x,y,z+.5)
    c.save();c.clip(rr(x,y,z,p.w,p.h,p.r))
    c.transform((dx[0]-pt[0])*2,(dx[1]-pt[1])*2,(dz[0]-pt[0])*2,(dz[1]-pt[1])*2,...pt)
@@ -118,11 +125,35 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    }
   }
  }
+ // Knobs on newer boards stand on the deck and carry their own artwork.
+ function drawKnob(x:number,y:number,z:number,size:number,tall:number,color:string,look:Partial<Look>,angle:number){
+  const paint=(f:number,l=0)=>shade(color,f,l)
+  const side=gradient(loc(x-size/2,y,z),loc(x+size/2,y,z),[[0,paint(.62)],[.16,paint(1.15,16)],[.34,paint(1,6)],[.78,paint(.62)],[1,paint(.95,8)]])
+  box(x,y,z,size+1.1,size+1.1,size/2+.55,'#0b0b0d')
+  if(look.grip==='cross'){
+   for(let i=0;i<4;i++)box(x,y+i*.4,z,size,size,size/2,side)
+   const at=(a:number,r:number,h:number)=>loc(x+sin(a+angle)*size*r,y+h,z+cos(a+angle)*size*r)
+   c.lineCap='round';c.lineWidth=size*.31*scale
+   for(let h=1.6;h<=tall;h+=.5)for(const a of [PI/4,3*PI/4]){
+    c.strokeStyle=h+.5>tall?paint(1.05,12):paint(.7);c.beginPath();c.moveTo(...at(a,.33,h));c.lineTo(...at(a,-.33,h));c.stroke()
+   }
+   return
+  }
+  for(let i=0;i<=16;i++)box(x,y+i*tall/16,z,size,size,size/2,side)
+  const top=rr(x,y+tall+.1,z,size-1,size-1,size/2-.5)
+  fill(top,gradient(loc(x-6,y,z-4),loc(x+5,y,z+6),[[0,paint(1.02,16)],[1,paint(.92,4)]]))
+  if(!look.face)return
+  const art=faces.get(look.face)??document.createElement('canvas')
+  if(!faces.has(look.face)){art.width=art.height=240;look.face(art.getContext('2d')!,240,240);faces.set(look.face,art)}
+  const pt=loc(x,y+tall,z),dx=loc(x+cos(angle),y+tall,z-sin(angle)),dz=loc(x+sin(angle),y+tall,z+cos(angle))
+  c.save();c.clip(top);c.transform(dx[0]-pt[0],dx[1]-pt[1],dz[0]-pt[0],dz[1]-pt[1],...pt)
+  c.drawImage(art,-size/2,-size/2,size,size);c.restore()
+ }
+ const faces=new Map<Art,HTMLCanvasElement>()
  function drawKey(k:Key,b:Layout<Key>,angle:number){
-  const {x,z,code}=k,Y=k.node.position.y,duck=(b.idx===2||b.profile==='high')&&!k.wheel,n=!b.idx
-  const a=duck?[.125,.125,.047,-.035,-.105,-.118][k.row]:0
-  const h=b.capHeight+(duck?[1.25,1.25,.35,0,.4,.85][k.row]:0)
-  const w=k.w*19-(duck?1.26:n?.78:1.12),d=k.h*19-(duck?1.26:n?.78:1.12),R=k.corner||(duck?1.55:n?3.8:2.92),I=duck?2.57:n?.98:1.36
+  if(k.wheel&&b.look?.dial){drawKnob(k.x,k.node.position.y-stemHeight(b),k.z,...b.look.dial,b.knob!,b.look,angle);return}
+  const {x,z,code}=k,Y=k.node.position.y,n=!b.idx
+  const {w,h:d,H:h,R,tilt:a,top:inset}=capForm(k,b),I=inset+.15
   const u=w-2*I,v=d-2*I,y=Y+h
   const pt=loc(x,y,z),left=loc(x-w/2,y,z),right=loc(x+w/2,y,z)
   const m=1-k.motion*.19
@@ -147,6 +178,8 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    const opacity=round((1-t)*.47*100)/100
    if(opacity>0)fill(sidePath,'rgba(9,11,19,'+opacity+')')
   }
+  const front=k.mat.uniforms.front?.value?.image as HTMLCanvasElement|undefined
+  if(front)wallArt(k,b,front)
   const l=loc(x-w*.38,y,z-d*.48),r=loc(x+w*.38,y,z+d*.49)
   const rim=rr(x,y-.39,z,u+.58,v+.58,R-.4,a)
   fill(rim,gradient(l,r,[[0,color(1.07,19)],[.26,color(1.03,10)],[.7,color(.9,4)],[1,color(.73,6)]]),.39)
@@ -201,6 +234,18 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
    line(11.4,0,'#bd331f',1.34);line(11.47,.31,'#ffe4c4',.4)
   }
  }
+ // Where the front wall of a cap lies on screen: its center, and half a unit right and down.
+ function wallAt(k:Key,b:Layout<Key>):[Point,Point,Point]{
+  const {h:d,H,top}=capForm(k,b),Y=k.node.position.y,at=(dx:number,t:number)=>loc(k.x+dx,Y+H*(1-t),k.z+d/2-top*.9*(1-t))
+  const mid=at(0,.5),low=at(0,.5+.5/H)
+  return [mid,at(.5,.5),low]
+ }
+ function wallArt(k:Key,b:Layout<Key>,art:HTMLCanvasElement){
+  const [pt,dx,dy]=wallAt(k,b),{w,H}=capForm(k,b)
+  c.save();if(k.legend?.place!=='front')c.globalAlpha=.55
+  c.transform((dx[0]-pt[0])*2,(dx[1]-pt[1])*2,(dy[0]-pt[0])*2,(dy[1]-pt[1])*2,...pt)
+  c.drawImage(art,-w/2,-H/2,w,H);c.restore()
+ }
  // Isolate the projected caps so normal typing only redraws moving parts.
  const sprites=new WeakMap<Key,Sprite>()
  function sprite(k:Key,b:Layout<Key>,angle:number,hash:string){
@@ -212,7 +257,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   let stored=sprites.get(k)
   if(live||!stored||stored.hash!==hash){
    const points:Point[]=[]
-   for(let i of [-1,1])for(let j of [-1,1])for(let y of [k.rest-5,k.rest+b.capHeight+3])
+   for(let i of [-1,1])for(let j of [-1,1])for(let y of [k.rest-5,k.rest+(k.height??b.capHeight)+3])
     points.push(loc(k.x+i*k.w*9.5,y,k.z+j*k.h*9.5))
    if(k.wheel)for(const i of [-1,1])for(const j of [-1,1])points.push(loc(k.x+i*9.5,k.rest+b.capHeight+13,k.z+j*9.5))
    const xs=points.map(a=>a[0]),ys=points.map(a=>a[1])
@@ -241,14 +286,16 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
  function over(k:Key,b:Layout<Key>){
   const {glow,shine,sheer}=k.mat.uniforms
   if(k.wheel||max(glow.value,shine.value,sheer.value)<.02)return
-  const {x,z}=k,Y=k.node.position.y,tall=b.idx===2||b.profile==='high',color=colorOf(k)
-  const a=tall?[.125,.125,.047,-.035,-.105,-.118][k.row]:0,y=Y+b.capHeight+(tall?[1.25,1.25,.35,0,.4,.85][k.row]:0)
-  const w=k.w*19-1.1,d=k.h*19-1.1,I=tall?2.57:b.idx?1.36:.98,R=k.corner||2.9
+  const {x,z}=k,Y=k.node.position.y,color=colorOf(k)
+  const {w,h:d,H,R,tilt:a,top:inset}=capForm(k,b),y=Y+H,I=inset+.15
   const top=rr(x,y,z,w-2*I,d-2*I,R-.5,a),wall=new Path2D()
-  wall.rect(0,0,W,H);wall.addPath(top)
+  wall.rect(0,0,W,canvasHeight());wall.addPath(top)
   c.save();c.clip(wall,'evenodd');c.globalAlpha=min(.8,glow.value*.26+sheer.value*.6);fill(rr(x,Y+.4,z,w,d,R),color);c.restore()
   if(sheer.value>.02){c.globalAlpha=sheer.value*.4;fill(top,color);c.globalAlpha=1}
-  if(shine.value>.02)label(k.art,color,shine.value,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+  if(b.look?.clear)label(k.art,'#ffffff',.9,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+  else if(shine.value>.02)label(k.art,color,shine.value,loc(x,y,z),loc(x+.5,y,z),loc(x,y+.5*a,z+.5),w,d)
+  const front=k.mat.uniforms.front?.value?.image as HTMLCanvasElement|undefined
+  if(front&&shine.value>.02&&k.legend?.place==='front')label(front,color,shine.value,...wallAt(k,b),w,H)
  }
  // Artwork recolored as light.
  function label(art:HTMLCanvasElement,color:string,alpha:number,at:Point,dx:Point,dz:Point,w:number,d:number){
@@ -310,7 +357,7 @@ export function software(canvas:HTMLCanvasElement,camera:PerspectiveCamera){
   c.setTransform(1,0,0,1,0,0);c.drawImage(base,0,0)
   c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingQuality='high'
   caseLight(obj)
-  for(const s of obj.cells)box(s.x,b.deck*1.04+1.86+s.rise+s.lift,s.z,s.w,s.h,s.r,shade('#'+s.mat.uniforms.base.value.getHexString(LinearSRGBColorSpace),1-.8*night.value*(1-s.mat.uniforms.emit.value)))
+  for(const s of obj.cells)box(s.x,b.deck*1.04+1.86+s.rise-(b.look?.rim||0)+s.lift,s.z,s.w,s.h,s.r,shade('#'+s.mat.uniforms.base.value.getHexString(LinearSRGBColorSpace),1-.8*night.value*(1-s.mat.uniforms.emit.value)))
   const keys=b.list.slice().sort((a,b)=>depth(a)-depth(b))
   hovered=keys.find(k=>k.mat.uniforms.hovering.value>0)
   for(const key of keys)under(key,b)

@@ -39,7 +39,7 @@ export function Tabs({ recent, current, onSelect, onOpen }: TabsProps) {
             title={title}
             onClick={() => onSelect(i)}
           >
-            <img alt="" src={'previews/' + i + '.webp'} />
+            <img alt="" src={'previews/' + board.id + '.webp'} />
             <span>{tabLabel(board, recent)}</span>
           </button>
         )
@@ -116,7 +116,7 @@ interface CardProps {
 }
 
 function Card({ board, chosen, onSelect, play, status }: CardProps) {
-  const { i, brand, name, size } = board
+  const { i, id, brand, name, size } = board
   const title = brand + ' ' + name
   const [sound, , color] = banks[board.banks[0]]
   return (
@@ -128,7 +128,7 @@ function Card({ board, chosen, onSelect, play, status }: CardProps) {
         onClick={() => onSelect(i)}
       >
         <div className="shot">
-          <img src={'previews/' + i + '.webp'} loading="lazy" alt="" />
+          <img src={'previews/' + id + '.webp'} loading="lazy" alt="" />
           <i>
             <Icon name="check" />
           </i>

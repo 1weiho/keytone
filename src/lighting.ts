@@ -2,6 +2,9 @@
 // and the effects its firmware or software offers. No Three.js here, so both
 // renderers and the tests can share it.
 
+import { breathe, cyan, cycle, lightsync, razer, react, rog, solid, wave, white } from './effects.ts'
+import { glows } from './glows.ts'
+
 // Direction in which a wave travels across the board.
 type Flow =
   | 'right'
@@ -74,6 +77,8 @@ export interface Lighting {
   capsKey?: boolean
   // Legends that stay darker than the rest.
   dim?: string[]
+  // Keys with printed legends that stay dark.
+  opaque?: string[]
   // Factory or signature effect first. Empty for keyboards without a backlight.
   effects: Effect[]
   note: string
@@ -363,52 +368,8 @@ export function ambient(e: Effect): boolean {
   return !['solid', 'gradient', 'contrast', 'heatmap', 'analog', 'actuation'].includes(e.kind)
 }
 
-const white = '#eaf2ff',
-  cyan = '#00b8fc',
-  razer = '#44ff2e',
-  rog = '#ff1f38'
-const solid = (name: string, color: string, level = 0.85): Effect => ({
-  name,
-  kind: 'solid',
-  colors: [color],
-  level,
-})
-const wave = (name: string, extra: Partial<Effect> = {}): Effect => ({
-  name,
-  kind: 'wave',
-  ...extra,
-})
-const cycle = (name: string, extra: Partial<Effect> = {}): Effect => ({
-  name,
-  kind: 'cycle',
-  speed: 0.09,
-  ...extra,
-})
-const breathe = (name: string, colors?: string[], speed = 0.27): Effect => ({
-  name,
-  kind: 'breathe',
-  colors,
-  speed,
-})
-const react = (name: string, shape: Shape, extra: Partial<Effect> = {}): Effect => ({
-  name,
-  kind: 'reactive',
-  shape,
-  level: 1,
-  ...extra,
-})
-// Effects stored on Logitech G keyboards, in the order of their shortcuts.
-const lightsync = [
-  wave('Rainbow right', { speed: 0.24 }),
-  wave('Rainbow left', { flow: 'left', speed: 0.24 }),
-  wave('Rainbow center out', { flow: 'out', speed: 0.24 }),
-  wave('Rainbow up', { flow: 'up', speed: 0.24 }),
-  cycle('Color cycle'),
-  react('Keystroke ripple', 'ring', { colors: [cyan] }),
-  breathe('Breathing cyan', [cyan]),
-]
-
 export const lighting: Record<string, Lighting> = {
+  ...glows,
   air75: {
     shine: 0,
     spill: 1,

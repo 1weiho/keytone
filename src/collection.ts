@@ -1,21 +1,22 @@
 import type {AddRow,Bank,Form,KeyDef,Model,RowItem,SwitchType} from './types.ts'
 import {reviews} from './sources.ts'
+import {finishPlan,lineup,plans,recordings} from './lineup.ts'
 export const models:Model[]=[],sounds:Record<string,Bank>={}
-export const switchTypes:SwitchType[]=['Mechanical','Magnetic','Optical','Capacitive']
-const dimensions:Record<Form,[size:string,units:number,rows:number]>={
+export const switchTypes:SwitchType[]=['Mechanical','Magnetic','Optical','Inductive','Capacitive']
+const dimensions:Record<Exclude<Form,'custom'>,[size:string,units:number,rows:number]>={
  mini:['60%',15,5],hh:['60%',15,5],small:['65%',16,5],compact:['75%',16,6],
  spaced:['75%',16.25,6.44],rog:['75%',16.25,6.32],eighty:['80%',17.6,6.42],
  tkl:['TKL',18.5,6.5],full:['100%',23,6.5],wide:['96%',20.75,6.45],mac:['96%',19.4,6.18]
 }
 // Color order is enclosure, alphas, modifiers, accent caps, ink, accent ink.
-function add(id:string,brand:string,name:string,color:string,form:Form,width:number,depth:number,palette:string,tech:number,sw:string,feel:string,tint:string,extra:Partial<Model>={}){
+function add(id:string,brand:string,name:string,color:string,form:Exclude<Form,'custom'>,width:number,depth:number,palette:string,tech:number,sw:string,feel:string,tint:string,extra:Partial<Model>={}){
  const [size,units,rows]=dimensions[form]
  const [shell,alpha,mod,accent,ink,altInk]=palette.split(' ').map(s=>'#'+s)
  // Convert physical dimensions to model units on boards with tighter switch spacing.
  const mm=Math.min(1,width/(units*19+5))
  const low=!!extra.low
  const b:Model={id,brand,name,color,form,size,units,rows,widthMM:width,depthMM:depth,width:width/mm,depth:depth/mm,shell,alpha,mod,accent,ink,altInk:altInk||ink,
- tech:switchTypes[tech],profile:low?'low':'high',angle:low?4:6,deck:low?8.3:15.8,travel:low?3.1:3.9,
+ tech:(['Mechanical','Magnetic','Optical','Capacitive'] as const)[tech],profile:low?'low':'high',angle:low?4:6,deck:low?8.3:15.8,travel:low?3.1:3.9,
  capHeight:low?6.8:10.7,radius:4,offset:0,banks:[id],link:reviews[id],...extra}
  if(id!=='sf')sounds[id]=[sw,feel,'#'+tint,'ComputerBase · '+name,b.link]
  models.push(b)
@@ -55,12 +56,14 @@ add('glorious','Glorious','GMMK 3 PRO HE','65% · Rose','small',332,124,'ba6573 
 add('gpro','Logitech','PRO X TKL LIGHTSPEED','White','tkl',352,150,white,0,'GX Brown','Tactile brown','986643',{offset:8,plate:'#c7c8ca',radius:5})
 add('v5','CHERRY XTRFY','K5V2 Compact','Transparent White','small',326,112,'dedbdb ffffff fafafb f8f8f8 696e75',0,'MX2A Red','Linear red','ea6052',{plate:'#becad9',radius:5})
 add('x60','Logitech','PRO X 60 LIGHTSPEED','Black','mini',290,103,black,2,'GX Optical Tactile','Tactile optical','865849',{deck:12})
+models.push(...lineup);Object.assign(sounds,recordings)
 const fn=Array.from({length:12},(_,i)=>'F'+(i+1))
 const ctl:RowItem[]=[['ControlLeft',1.25],['MetaLeft',1.25],['AltLeft',1.25],['Space',6.25]]
 const arrows=['ArrowLeft','ArrowDown','ArrowRight']
 const media=['Calculator','AudioVolumeMute','AudioVolumeDown','AudioVolumeUp']
 export function populate(b:Model,row:AddRow,nums:RowItem[],letters:(s:string)=>string[]){
  const {id,form:f,units:W,rows:D}=b
+ if(f==='custom'){plans[id].keys(row,D);return}
  const spec=['full','tkl'].includes(f),sixty=f==='mini'||f==='hh',short=sixty||f==='small',pad=f==='wide'||f==='mac'
  const y=D-5-(pad||f==='rog'||f==='spaced'?.15:0)
  const q=letters('QWERTYUIOP'),a=letters('ASDFGHJKL'),z=letters('ZXCVBNM')
@@ -124,6 +127,7 @@ export function populate(b:Model,row:AddRow,nums:RowItem[],letters:(s:string)=>s
 }
 const caps:Record<string,string>={ESC:'Esc',BACKSPACE:'Backspace',TAB:'Tab',CAPS:'Caps Lock',ENTER:'Enter',SHIFT:'Shift',CTRL:'Ctrl',OPT:'Alt',CMD:'Win',FN:'Fn',PGUP:'PgUp',PGDN:'PgDn',HOME:'Home',END:'End',DEL:'Del',INS:'Ins',PRTSC:'PrtSc',ContextMenu:'Menu',MediaStop:'Stop',MediaTrackNext:'Next',MediaTrackPrevious:'Prev',MediaPlayPause:'Play'}
 export function finish(b:Model,list:KeyDef[]){
+ if(b.form==='custom'){finishPlan(b,list);return}
  const {id,alpha,mod,accent,ink,altInk}=b
  for(const k of list){
   const c=k.code,num=c.startsWith('Numpad'),fun=/^F[0-9]/.test(c),arrow=c.startsWith('Arrow')

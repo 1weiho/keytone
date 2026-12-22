@@ -10,13 +10,14 @@ import type {
   PlaneGeometry,
   ShaderMaterial,
   Texture,
+  Vector2,
 } from 'three'
 
 export type Point = [x: number, y: number]
 export type Timer = ReturnType<typeof setTimeout>
 export type Toast = (text: string, ms?: number) => void
 
-export type SwitchType = 'Mechanical' | 'Magnetic' | 'Optical' | 'Capacitive'
+export type SwitchType = 'Mechanical' | 'Magnetic' | 'Optical' | 'Capacitive' | 'Inductive'
 export type Form =
   | 'mini'
   | 'hh'
@@ -29,9 +30,52 @@ export type Form =
   | 'full'
   | 'wide'
   | 'mac'
+  | 'custom'
 
 // A sound bank as shown in the switch menu.
 export type Bank = [name: string, feel: string, color: string, source: string, link: string]
+
+// Keycap shapes other than the sculpted and low-profile defaults: half-height tiles on exposed
+// switches, flat tiles, thin scissor-style keys, cut corners, and soft rounded squares.
+export type CapShape = 'chip' | 'flat' | 'thin' | 'bevel' | 'soft'
+
+export interface LegendStyle {
+  // Where legends sit on the cap. Front legends face the typist.
+  place: 'top' | 'corner' | 'center' | 'front'
+  // Defaults to capitalized words such as Shift.
+  words?: 'upper' | 'lower' | 'icons'
+  // Defaults to Inter at its normal width.
+  font?: 'wide' | 'light'
+  // Letter size relative to the default.
+  size?: number
+  // Symbols share a line with their digit instead of sitting above it.
+  inline?: boolean
+  arrows?: 'chevron' | 'solid' | 'line'
+}
+
+// What sets the build of a keyboard apart from the defaults.
+export interface Look {
+  legend: LegendStyle
+  cap?: CapShape
+  // Transparent caps with visible switches.
+  clear?: boolean
+  // Extra height between the deck and the caps, which exposes the switches.
+  lift?: number
+  // Switch stem and housing.
+  stem?: string
+  housing?: string
+  // Brushed metal on top.
+  brushed?: boolean
+  // Height of a frame that surrounds every group of keys. Without one the keys float on the deck.
+  rim?: number
+  // Knob diameter, and its height above the surface it stands on.
+  dial?: [diameter: number, height: number]
+  // Artwork on top of the knob, and marks that run down its side.
+  face?: Art
+  marks?: string
+  // Side of the knob. Defaults to fine knurling.
+  grip?: 'smooth' | 'ribs' | 'cross'
+}
 
 interface BoardBase {
   id: string
@@ -63,6 +107,7 @@ interface BoardBase {
   profile?: 'low' | 'high' | 'round'
   low?: boolean
   round?: boolean
+  look?: Look
 }
 
 // The first three boards have hand-written layouts and materials.
@@ -103,6 +148,19 @@ export interface KeyDef {
   ink?: string
   brand?: string
   corner?: number
+  legend?: LegendStyle
+  // Printed on the front wall of the cap.
+  front?: string | Art
+  // A second word below the label.
+  under?: string
+  // Artwork that covers the top of the cap, in place of the label.
+  draw?: Art
+  // Tinted clear plastic on an otherwise opaque set.
+  clear?: boolean
+  // Shown instead of the label.
+  icon?: string
+  // Cap height where it differs from the rest of the board.
+  height?: number
 }
 
 // Type aliases, because interfaces are not assignable to the index signature in ShaderMaterial.
@@ -121,6 +179,9 @@ export type PaintUniforms = {
   // How much of the base color is light rather than paint.
   emit: IUniform<number>
   night: IUniform<number>
+  // Legend on the front wall, and the size of that wall.
+  front?: IUniform<Texture | null>
+  wall?: IUniform<Vector2>
 }
 export type HaloUniforms = {
   clr: IUniform<Color>
@@ -157,6 +218,8 @@ export interface Key extends KeyDef {
   spill: number
 }
 
+export type Art = (c: CanvasRenderingContext2D, W: number, H: number) => void
+
 // A decorative part on the deck.
 export interface Trim {
   x: number
@@ -169,6 +232,12 @@ export interface Trim {
   lift: number
   ink: string
   art?: HTMLCanvasElement
+  // Draws the artwork in place of the label.
+  draw?: Art
+  // Height above the deck.
+  rise?: number
+  // A decal is ink alone, straight on the deck.
+  kind?: 'dial' | 'screen' | 'metal' | 'decal'
 }
 
 // One segment of a light bar or light zone. U runs along the bar from 0 to 1.
