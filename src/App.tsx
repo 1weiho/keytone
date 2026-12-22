@@ -366,7 +366,7 @@ export default function App() {
               <div className="listen">
                 <div id="meter" aria-hidden="true" ref={attachMeter}>
                   {bars.map((h, i) => (
-                    <i key={i} data-h={h} style={{ height: h }} />
+                    <i key={i} data-h={h} />
                   ))}
                 </div>
                 <button id="play" aria-label={demoLabel} onClick={studio.demo}>

@@ -91,8 +91,9 @@ function update() {
   const age = performance.now() - last
   Array.from(meter.children as HTMLCollectionOf<HTMLElement>).forEach((el, i) => {
     const h = +el.dataset.h!
+    // Silent bars fall back to the flat height in style.css.
     el.style.height =
-      (age > 310 ? h : 3 + (bins[1 + i * 2] * 0.15 + h * 0.38) * (1 - age / 420)) + 'px'
+      age > 310 ? '' : 3 + (bins[1 + i * 2] * 0.15 + h * 0.38) * (1 - age / 420) + 'px'
     el.style.background = age > 310 ? '' : '#192224'
   })
   if (age < 330) requestAnimationFrame(update)
