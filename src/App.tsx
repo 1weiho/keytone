@@ -62,6 +62,7 @@ function Sound({ onInfo }: { onInfo: () => void }) {
         label="View on GitHub"
         href="https://github.com/1weiho/keytone"
       />
+      <IconLink id="x" name="x" label="Follow on X" href="https://x.com/1weiho" />
     </div>
   )
 }
@@ -449,13 +450,6 @@ export default function App() {
                 </button>
               </div>
             </footer>
-            <small className="credit">
-              Crafted with 🤍 by{' '}
-              <a href="https://1wei.dev/" target="_blank" rel="noopener noreferrer">
-                Yiwei
-              </a>
-              .
-            </small>
             <Tooltip />
           </>
         )}
