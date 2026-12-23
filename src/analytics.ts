@@ -6,6 +6,7 @@ interface Events {
   sound_selected: { keyboard: string; sound: string }
   sound_previewed: { keyboard: string }
   demo_played: { keyboard: string }
+  text_typed: { keyboard: string }
 }
 
 // Loads separately so analytics never delays the first paint. Without a token nothing is loaded.

@@ -236,9 +236,9 @@ export function About({ dialog, board, bank }: AboutProps) {
             <Icon name="volume" />
           </span>
           <p>
-            Select <strong>Play demo</strong> to compare keyboards at the same typing speed. Tap a
-            speaker in the library for a quick preview. On models with a knob, drag it to adjust the
-            volume.
+            Select <strong>Play demo</strong> to compare keyboards at the same typing speed, or the
+            text button beside it to have your own text typed. Press Escape to stop. Tap a speaker in
+            the library for a quick preview. On models with a knob, drag it to adjust the volume.
           </p>
         </div>
       </div>

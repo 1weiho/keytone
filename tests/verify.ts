@@ -5,7 +5,8 @@ import { brands, catalog, groupByBrand, search } from '../src/catalog.ts'
 import { initial, markUsed, parse, serialize } from '../src/recent.ts'
 import { sliceRecording } from '../src/sampler.ts'
 import { build, dispose } from '../src/model.ts'
-import { createHologram, createTranscript, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
+import { createHologram, createTranscript, glyph, COLS, ROWS, WIDTH, HEIGHT } from '../src/hologram.ts'
+import { plan } from '../src/typist.ts'
 import { createHaze, COLS as TEXELS, ROWS as LINES } from '../src/haze.ts'
 import { HIT_LIFE, ambient, barGlow, glow, lighting } from '../src/lighting.ts'
 import type { Moment, Tint } from '../src/lighting.ts'
@@ -228,6 +229,50 @@ for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
       for (const v of screen.rows[0]) assert(v.text.length && v.width < COLS)
     }
   console.log('Hologram text tests passed')
+}
+{
+  // Plays the strokes back the way the studio does, and returns what the keyboard printed.
+  const play = (text: string, b: ReturnType<typeof layout>) => {
+    const { strokes, skipped } = plan(text, b.list)
+    const keys = new Map(b.list.map((k) => [k.code, k])),
+      held = new Map<string, string>()
+    let out = '',
+      last = 0
+    for (const { at, id, code, down, shift } of strokes) {
+      assert(at >= last, b.name + ' strokes are out of order')
+      last = at
+      if (!down) {
+        assert.equal(held.get(id), code)
+        held.delete(id)
+        continue
+      }
+      assert(keys.has(code), b.name + ' has no ' + code)
+      assert(!held.has(id) && ![...held.values()].includes(code), code + ' is already down')
+      held.set(id, code)
+      if (code === 'ShiftLeft') continue
+      assert.equal([...held.values()].includes('ShiftLeft'), shift, code + ' has the wrong Shift')
+      out += { Enter: '\n', Tab: '\t' }[code] ?? glyph(keys.get(code)!, shift)!.text
+    }
+    assert.equal(held.size, 0, b.name + ' leaves keys down')
+    return { out, skipped }
+  }
+  const ascii = String.fromCharCode(...Array.from({ length: 95 }, (_, i) => i + 32))
+  const text = ascii + '\n\tHELLO  World!! Aa aA 11\n\n'
+  for (const b of [...boards.map((_, id) => layout(id)), layout(2, true)]) {
+    // Boards without a row of function keys have no key for these two.
+    const whole = b.list.some((k) => k.code === 'Backquote')
+    assert.deepEqual(play(text, b), {
+      out: whole ? text : text.replace(/[`~]/g, ''),
+      skipped: !whole,
+    })
+  }
+  const b = layout(0)
+  assert.deepEqual(play('a\r\nb\rc', b), { out: 'a\nb\nc', skipped: false })
+  assert.deepEqual(play('“Café”—it’s…\u00a0ok！', b), { out: '"Cafe"-it\'s... ok!', skipped: false })
+  assert.deepEqual(play('你好 hi 👋', b), { out: ' hi ', skipped: true })
+  assert.deepEqual(plan('你好', b.list), { strokes: [], skipped: true })
+  assert.deepEqual(plan('', b.list), { strokes: [], skipped: false })
+  console.log('Automatic typing tests passed')
 }
 {
   // The display must stay behind the far edge and upright from either side.

@@ -6,6 +6,7 @@ import { createHologram } from './hologram.ts'
 import { createHaze } from './haze.ts'
 import { HIT_LIFE, ambient, barGlow, glow, lighting, night } from './lighting.ts'
 import type { Effect, Lighting, Moment, Tint } from './lighting.ts'
+import { plan } from './typist.ts'
 import { start, preload, sample, setVolume, getVolume, mute, importBank } from './sound.ts'
 import type { BuiltBoard, Key, Layout, Spec, Timer, Toast, Zone } from './types.ts'
 
@@ -433,16 +434,17 @@ export function createStudio(
       () => !signal.aborted && toast('Could not play audio. Check your browser’s sound settings.'),
     )
   }
-  function project(k: Key) {
-    const shift = [...held.values()].some((v) => v.code.startsWith('Shift'))
-    hologram.type(k, { shift, caps })
+  // Automatic typing passes its own Shift state, so the text comes out as written.
+  function project(k: Key, typed?: boolean) {
+    const shift = typed ?? [...held.values()].some((v) => v.code.startsWith('Shift'))
+    hologram.type(k, { shift, caps: typed === undefined && caps })
     update()
   }
-  function press(k: Key | null | undefined, id: HoldId) {
+  function press(k: Key | null | undefined, id: HoldId, shift?: boolean) {
     if (!k || held.has(id)) return
     held.set(id, k)
     if (k.aim) return
-    if (id !== 'test') project(k)
+    if (id !== 'test') project(k, shift)
     k.aim = 1
     k.hit = strokeAt = performance.now()
     k.turn = ++strokes
@@ -480,36 +482,42 @@ export function createStudio(
     update()
   }
   let playing = false,
-    demos: Timer[] = []
+    typing: Timer | undefined
   function stop() {
     playing = false
-    demos.forEach(clearTimeout)
-    demos = []
-    for (const id of [...held.keys()]) if (String(id).startsWith('demo')) release(id)
+    clearTimeout(typing)
+    for (const id of [...held.keys()]) if (String(id).startsWith('auto')) release(id)
     onPlaying(false)
   }
-  function demo() {
+  // Types the text by itself. Returns false when this keyboard has none of its characters.
+  function type(text: string) {
+    const { strokes: queue, skipped } = plan(text, b.list)
+    if (!queue.length) return false
     start()
-    if (playing) return stop()
+    stop()
     if (!getVolume()) mute()
     playing = true
     onPlaying(true)
     hologram.clear()
-    let clock = 0
-    const named: Record<string, string> = { ' ': 'Space', '\n': 'Enter', ';': 'Semicolon' }
-    const phrase = 'hello world\nkeytone   asdf jkl;\nmechanical keyboards\n'
-    for (let i = 0; i < phrase.length; i++) {
-      const ch = phrase[i],
-        id = 'demo' + i,
-        code = named[ch] || 'Key' + ch.toUpperCase()
-      const key = byCode.get(code)
-      demos.push(
-        setTimeout(() => press(key, id), clock),
-        setTimeout(() => release(id), clock + 68 + ((i * 7) % 54)),
-      )
-      clock += ch === '\n' ? 465 : ch === ' ' ? 171 : 85 + ((i * 37) % 9) * 7
+    if (skipped) toast('Skipped characters that this keyboard cannot type.', 2600)
+    const began = performance.now()
+    let i = 0
+    function step() {
+      const now = performance.now() - began
+      for (; i < queue.length && queue[i].at <= now; i++) {
+        const { id, code, down, shift } = queue[i]
+        if (down) press(byCode.get(code), 'auto-' + id, shift)
+        else release('auto-' + id)
+      }
+      if (i < queue.length) typing = setTimeout(step, queue[i].at - now)
+      else stop()
     }
-    demos.push(setTimeout(stop, clock + 80))
+    step()
+    return true
+  }
+  function demo() {
+    if (playing) stop()
+    else type('hello world\nkeytone   asdf jkl;\nmechanical keyboards\n')
   }
   function hit(e: MouseEvent): Key | undefined {
     if (!b) return
@@ -735,7 +743,7 @@ export function createStudio(
 
   function destroy() {
     controller.abort()
-    demos.forEach(clearTimeout)
+    clearTimeout(typing)
     pending.forEach(clearTimeout)
     clearTimeout(dozing)
     cancelAnimationFrame(raf)
@@ -754,6 +762,7 @@ export function createStudio(
     setHologram,
     setNight,
     demo,
+    type,
     pause,
     destroy,
     setFull(value: boolean) {

@@ -42,10 +42,14 @@ nav,.tools,.sub{transition:color .4s,background .4s,border-color .4s,box-shadow 
 [data-scene=night] .credit a{color:var(--ink)}
 @media(hover:hover){[data-scene=night] .credit a:hover{color:var(--muted)}}
 [data-scene=night] :is(.instructions p,.sources p){color:#b4bac5}
+[data-scene=night] #typist textarea{background:#ffffff0f}
+[data-scene=night] #typist textarea:focus{box-shadow:0 0 0 1.5px #ffffff4d}
+[data-scene=night] #typist textarea::placeholder{color:#8f96a2}
+[data-scene=night] #typist .start{background:#eceff4;color:#14171c}
 [data-scene=night] .sources{border-color:#ffffff17}
 [data-scene=night] .footnote{color:#8b929e}
 [data-scene=night] :is(.toolbar,#brands,.group h3){border-color:#ffffff12}
-[data-scene=night] :is(#close,#dismiss,.find,#filters button,.hear){background:#ffffff12;color:#b4bac5}
+[data-scene=night] :is(#close,#typist .close,#dismiss,.find,#filters button,.hear){background:#ffffff12;color:#b4bac5}
 [data-scene=night] .find:focus-within{box-shadow:0 0 0 1.5px #ffffff4d}
 [data-scene=night] :is(#filters [aria-pressed=true],.hear.listening){background:#eceff4;color:#14171c}
 [data-scene=night] #cards .hear.failed{color:#ff8f78}
