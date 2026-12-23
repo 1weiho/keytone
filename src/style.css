@@ -3,7 +3,7 @@
 :root{--ink:#191b1d;--muted:#606467;--pad:clamp(24px,3.7vw,80px);font:16px Inter,system-ui,sans-serif;color:var(--ink);background:#eceeef}
 body,h1,h2,h3,p{margin:0}
 button,a,input{-webkit-tap-highlight-color:transparent}
-button,input{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 button{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .18s,color .18s,box-shadow .2s,transform .2s}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #158475;outline-offset:3px}
 button:active{transform:scale(.96)}
@@ -53,6 +53,7 @@ h1{font-size:clamp(29px,2.75vw,52px);font-weight:590;letter-spacing:-.059em;line
 #hologram[aria-pressed=true]{background:linear-gradient(140deg,#c4fbff,#c9f3ec);color:#07626c;box-shadow:none}
 #play{height:54px;gap:10px;background:#202224;color:#fff;border-radius:28px;padding:0 25px 0 22px;font-weight:560;font-size:15px;box-shadow:0 4px 9px #191a1c19,inset 0 1px 1px #ffffff1f;letter-spacing:.015em}
 #playIcon svg{height:18px;width:18px}
+#playLabel{min-width:4.95em;text-align:left}
 .listen{gap:24px}
 #meter{display:flex;align-items:center;justify-content:center;gap:3px;height:42px}
 #meter i{display:block;width:2.5px;height:4px;border-radius:2px;background:#6f7476;transition:height .085s ease-out,background .22s}
@@ -73,12 +74,17 @@ dialog[open]{animation:show .2s ease-out}
 dialog::backdrop{background:#14171935;backdrop-filter:blur(8px)}
 .top,.instructions>div{display:flex;align-items:center;justify-content:space-between}
 h2{font-size:23px;letter-spacing:-1px}
-#close{background:#eceeee;border-radius:100%;width:34px;height:34px}
+#close,#typist .close{background:#eceeee;border-radius:100%;width:34px;height:34px}
 .instructions{margin:18px 0 20px}
 .instructions>div{gap:16px;margin:13px 0;align-items:flex-start}
 .instructions svg{margin-top:2px;width:21px;height:21px}
 .instructions p,.sources p{font-size:15px;line-height:1.7;color:#44484a}
 .sources{border-top:1px solid #ddd;padding-top:18px}
+#typist textarea{display:block;width:100%;margin:18px 0 16px;padding:13px 15px;border-radius:14px;background:#f1f3f3;line-height:1.55;cursor:text;resize:none;outline:none;touch-action:pan-y;overscroll-behavior:contain}
+#typist textarea:focus{box-shadow:0 0 0 1.5px #30363550}
+#typist textarea::placeholder{color:#6a6f72;opacity:1}
+#typist .start{width:100%;height:48px;border-radius:24px;background:#202224;color:#fff;font-weight:560;font-size:15px}
+#typist .start svg{width:15px;height:15px}
 h3{margin-bottom:8px;font-size:17px}
 a{color:#1d514a;text-underline-offset:3px}
 .footnote{color:#676c6f;font-size:13px;line-height:1.6;margin-top:16px}
@@ -278,3 +284,13 @@ nav button span{overflow:hidden;text-overflow:ellipsis;max-width:84px}
 @media(max-width:359px) and (orientation:portrait){.sound .icon{width:30px}}
 @media(max-width:340px) and (orientation:portrait){.sound .icon{width:28px}#volume{width:38px}}
 @media(max-width:780px) and (max-height:540px) and (orientation:landscape){header{column-gap:10px}#volume{width:44px}.sound .sep{display:none}nav button{padding:0 7px}}
+/* Make room for the text button beside the demo button. */
+.listen .icon{flex:none;margin-right:-10px}
+@media(max-width:1279px){#meter i:nth-child(even){display:none}}
+@media(max-width:1080px){#meter{display:none}.listen .icon{margin-right:0}.listen{gap:8px}}
+@media(min-width:481px) and (max-width:720px) and (orientation:portrait){#model,.sub{max-width:calc(100vw - 218px)}}
+@media(max-width:480px) and (orientation:portrait){#model,.sub{max-width:calc(100vw - 144px)}}
+@media(min-width:721px) and (max-width:800px) and (min-height:541px),(max-width:480px) and (orientation:portrait){
+ #play{padding:0;width:47px;height:47px}
+ #playLabel{position:absolute;width:1px;min-width:0;height:1px;overflow:hidden;clip-path:inset(100%)}
+}

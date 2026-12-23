@@ -13,6 +13,7 @@ import {
 import { boards } from './layout.ts'
 import { lighting, type Effect } from './lighting.ts'
 import { start, mute, getVolume, setVolume, subscribeVolume, attachMeter } from './sound.ts'
+import { Typist } from './Typist.tsx'
 import { Tabs, Gallery } from './Gallery.tsx'
 import { loadRecent, markUsed, saveRecent } from './recent.ts'
 import { loadNight, saveNight } from './scene.ts'
@@ -208,7 +209,7 @@ function Tooltip() {
       node.hidden = true
     }
     function show(e: PointerEvent) {
-      const button = (e.target as Element).closest<HTMLElement>('.tools>.icon,.sound .icon')
+      const button = (e.target as Element).closest<HTMLElement>('.tools>.icon,.sound .icon,.listen .icon')
       if (!button || button.contains(e.relatedTarget as Node | null) || e.pointerType !== 'mouse') return
       hide()
       timer = setTimeout(() => {
@@ -298,6 +299,7 @@ export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const catalog = useRef<HTMLDialogElement>(null)
   const about = useRef<HTMLDialogElement>(null)
+  const typist = useRef<HTMLDialogElement>(null)
   const timer = useRef<Timer>(undefined)
   const [message, setMessage] = useState('')
   const [menu, setMenu] = useState<Menu>(null)
@@ -311,7 +313,7 @@ export default function App() {
   const { studio, spec, recent, light, hologram, playing, view } = useStudio(canvas, toast)
   // Runs before the effect that selects the first keyboard, so it appears in the right scene.
   const [night, setNight] = useNight(studio)
-  const demoLabel = playing ? 'Stop demo' : 'Play demo'
+  const demoLabel = playing ? 'Stop typing' : 'Play demo'
   const keyboard = spec?.board.id
   const brand = spec?.board.brand
   useEffect(() => {
@@ -362,6 +364,7 @@ export default function App() {
       e.preventDefault()
       if (e.repeat) return
       about.current?.close()
+      typist.current?.close()
       openLibrary()
     }
     window.addEventListener('keydown', shortcut)
@@ -448,6 +451,17 @@ export default function App() {
                     <i key={i} data-h={h} />
                   ))}
                 </div>
+                <IconButton
+                  id="type"
+                  name="text"
+                  label="Type your text"
+                  onClick={() => {
+                    studio.pause()
+                    setMenu(null)
+                    typist.current!.showModal()
+                    typist.current!.querySelector('textarea')!.select()
+                  }}
+                />
                 <button
                   id="play"
                   aria-label={demoLabel}
@@ -459,7 +473,7 @@ export default function App() {
                   <span id="playIcon">
                     <Icon name={playing ? 'stop' : 'play'} />
                   </span>
-                  <span id="playLabel">{demoLabel}</span>
+                  <span id="playLabel">{playing ? 'Stop' : 'Play demo'}</span>
                 </button>
               </div>
             </footer>
@@ -472,6 +486,7 @@ export default function App() {
       </main>
       <Gallery dialog={catalog} current={spec?.board.idx} onSelect={select} />
       {spec && <About dialog={about} {...spec} />}
+      {studio && spec && <Typist dialog={typist} studio={studio} keyboard={spec.board.id} />}
     </div>
   )
 }

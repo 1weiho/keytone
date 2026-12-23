@@ -1,6 +1,6 @@
 # Keytone
 
-Keytone is a 3D keyboard playground for the browser. Pick from 71 keyboards, type or click to hear them, and compare 76 sound banks. Switch to the night scene to see the backlight glow. Built with Vite, React, TypeScript, Three.js, and Web Audio.
+Keytone is a 3D keyboard playground for the browser. Pick from 71 keyboards, type or click to hear them, paste a text to have it typed for you, and compare 76 sound banks. Switch to the night scene to see the backlight glow. Built with Vite, React, TypeScript, Three.js, and Web Audio.
 
 ![Keytone showing a white NuPhy Air75 V3 in 3D, with keyboard tabs above and view, backlight, and demo controls below](docs/keytone.webp)
 
@@ -21,7 +21,7 @@ Add `#library` to the URL to open the gallery, or a model ID such as `#air75` to
 
 ### Analytics
 
-Analytics use PostHog and are off by default. To turn them on, copy `.env.example` to `.env.local` and add your project token. Vite reads these variables at build time, so set them on your host too and redeploy after a change. Key presses, search text, and imported recordings are not sent, and session replay is off.
+Analytics use PostHog and are off by default. To turn them on, copy `.env.example` to `.env.local` and add your project token. Vite reads these variables at build time, so set them on your host too and redeploy after a change. Key presses, search text, text to type, and imported recordings are not sent, and session replay is off.
 
 ## Project Structure
 
@@ -32,6 +32,7 @@ Analytics use PostHog and are off by default. To turn them on, copy `.env.exampl
 - `src/caps.ts`, `src/outline.ts`, `src/trim.ts`: keycap shapes, case outlines, and deck parts
 - `src/art.ts`, `src/print.ts`, `src/legends.ts`, `src/magic.ts`, `src/alto.ts`: logos, icons, and keycap legends
 - `src/sound.ts`, `src/sampler.ts`: playback and recording import
+- `src/typist.ts`, `src/Typist.tsx`: automatic typing
 - `src/analytics.ts`: PostHog setup and event names
 - `public/`: audio samples, previews, fonts, and licenses
 
